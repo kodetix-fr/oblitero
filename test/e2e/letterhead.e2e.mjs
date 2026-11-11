@@ -33,7 +33,7 @@ async function colors(page, bytes, points) {
       for (let index = 0; index < doc.numPages; index++) {
         const canvas = document.createElement('canvas');
         await renderPage(doc, index, 0, canvas, 1);
-        const context = canvas.getContext('2d');
+        const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
         found.push(points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)]));
       }
       return found;
@@ -63,7 +63,7 @@ test('a letterhead goes under the content of the pages of the range, and over it
     await page.locator('#stamps').click();
     await page.locator('#stamp-dialog').waitFor({ state: 'visible' });
     await page.locator('#letterhead-file').setInputFiles(paper);
-    await page.waitForFunction(() => document.getElementById('letterhead-name').textContent.includes('paper.pdf'));
+    await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('letterhead-name')).textContent.includes('paper.pdf'));
     await page.locator('#letterhead-place').selectOption(place);
     await page.locator('#stamp-range').fill('2');
     await page.locator('#stamp-apply').click();
@@ -79,7 +79,7 @@ test('a letterhead goes under the content of the pages of the range, and over it
     [white, black, black],
     [blue, black, black],
   ]);
-  await page.waitForFunction(() => document.getElementById('selection-summary').textContent.includes('letterhead'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('selection-summary')).textContent.includes('letterhead'));
 
   await stamp('over');
   assert.deepEqual((await colors(page, await download(), points))[1], [blue, blue, black]);

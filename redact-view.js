@@ -3,17 +3,41 @@ import { ARROWS, askDialog, byId, fitScale, setI18n } from './dom.js';
 import { clamp } from './math.js';
 import { plural, t } from './i18n.js';
 
+/** @typedef {import('./pages-model.js').Page} Page */
+/** @typedef {import('./pages-model.js').Rect} Rect */
+/** @typedef {import('./page-output.js').RenderDoc} RenderDoc */
+/** @typedef {{ x: number, y: number }} Point */
+
 const MIN_SIZE = 0.004;
 const STEP = 0.01;
 const BIG_STEP = 0.05;
-const inPage = (value) => clamp(value, 0, 1);
+const inPage = (/** @type {number} */ value) => clamp(value, 0, 1);
 
+/** @param {HTMLElement} element @param {Rect} rect */
 function place(element, { x, y, w, h }) {
   Object.assign(element.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
 }
 
 // Resolves with the rectangles (fractions of the displayed page) when the user is done, null when they cancel. With `crop`, the
 // page holds one rectangle, and the dialog resolves with { rect, remove }, `rect` being null when there is none.
+/**
+ * @overload
+ * @param {RenderDoc} doc
+ * @param {Page} entry
+ * @returns {Promise<Rect[] | null>}
+ */
+/**
+ * @overload
+ * @param {RenderDoc} doc
+ * @param {Page} entry
+ * @param {{ crop: true }} options
+ * @returns {Promise<{ rect: Rect | null, remove: boolean } | null>}
+ */
+/**
+ * @param {RenderDoc} doc
+ * @param {Page} entry
+ * @param {{ crop?: boolean }} [options]
+ */
 export async function openRedactor(doc, entry, { crop = false } = {}) {
   const dialog = byId('redact-dialog');
   const stage = byId('redact-stage');
@@ -33,14 +57,15 @@ export async function openRedactor(doc, entry, { crop = false } = {}) {
   remove.checked = !!entry.crop?.remove;
 
   // Rectangles are fractions of the whole page, whatever its crop.
-  const { width, height } = await pageSize(doc, entry.source, entry.rotation);
+  const { width, height } = await pageSize(doc, /** @type {number} */ (entry.source), entry.rotation);
   const scale = fitScale(width, height, 280);
   stage.style.width = `${width * scale}px`;
   stage.style.height = `${height * scale}px`;
-  await renderPage(doc, entry.source, entry.rotation, canvas, scale * devicePixelRatio, { ...entry, crop: null });
+  await renderPage(doc, /** @type {number} */ (entry.source), entry.rotation, canvas, scale * devicePixelRatio, { ...entry, crop: null });
 
+  /** @type {Rect[]} */
   let rectangles = crop ? (entry.crop ? [{ x: entry.crop.x, y: entry.crop.y, w: entry.crop.w, h: entry.crop.h }] : []) : entry.redactions.slice();
-  const add = (made) => {
+  const add = (/** @type {Rect} */ made) => {
     rectangles = crop ? [made] : [...rectangles, made];
   };
   const session = new AbortController();
@@ -49,14 +74,14 @@ export async function openRedactor(doc, entry, { crop = false } = {}) {
   // The keyboard works on the same rectangles: a crosshair moves with the arrow keys, Enter starts a rectangle and Enter again
   // places it, then Tab goes through the rectangles, which move with the arrows, resize with Shift and the arrows, and go with Delete.
   let cursor = { x: 0.5, y: 0.5 };
-  /** @type {{ x: number, y: number } | null} */
+  /** @type {Point | null} */
   let anchor = null;
   /** @type {number | null} */
   let focusIndex = null;
-  const say = (text) => {
+  const say = (/** @type {string} */ text) => {
     live.textContent = text;
   };
-  const between = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
+  const between = (/** @type {Point} */ a, /** @type {Point} */ b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
 
   function draw() {
     const nodes = rectangles.map((rectangle, index) => {
@@ -86,6 +111,7 @@ export async function openRedactor(doc, entry, { crop = false } = {}) {
     if (focusIndex !== null) /** @type {HTMLElement | undefined} */ (layer.children[focusIndex])?.focus();
   }
 
+  /** @param {KeyboardEvent} event */
   function onLayerKey(event) {
     const arrow = ARROWS[event.key];
     if (arrow) {
@@ -121,6 +147,7 @@ export async function openRedactor(doc, entry, { crop = false } = {}) {
     }
   }
 
+  /** @param {KeyboardEvent} event @param {number} index */
   function onBoxKey(event, index) {
     const rectangle = rectangles[index];
     const arrow = ARROWS[event.key];
@@ -147,7 +174,7 @@ export async function openRedactor(doc, entry, { crop = false } = {}) {
 
   layer.addEventListener(
     'keydown',
-    (event) => {
+    (/** @type {KeyboardEvent} */ event) => {
       const box = /** @type {HTMLElement | null | undefined} */ (/** @type {HTMLElement} */ (event.target).closest?.('.box:not(.draft)'));
       if (box && layer.contains(box)) onBoxKey(event, Number(box.dataset.index));
       else if (event.target === layer) onLayerKey(event);
@@ -160,11 +187,11 @@ export async function openRedactor(doc, entry, { crop = false } = {}) {
 
   layer.addEventListener(
     'pointerdown',
-    (event) => {
+    (/** @type {PointerEvent} */ event) => {
       const bounds = layer.getBoundingClientRect();
-      const point = (e) => ({ x: inPage((e.clientX - bounds.left) / bounds.width), y: inPage((e.clientY - bounds.top) / bounds.height) });
+      const point = (/** @type {PointerEvent} */ e) => ({ x: inPage((e.clientX - bounds.left) / bounds.width), y: inPage((e.clientY - bounds.top) / bounds.height) });
       const from = point(event);
-      const spanTo = (to) => ({ x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), w: Math.abs(to.x - from.x), h: Math.abs(to.y - from.y) });
+      const spanTo = (/** @type {Point} */ to) => ({ x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), w: Math.abs(to.x - from.x), h: Math.abs(to.y - from.y) });
       const draft = document.createElement('span');
       draft.className = 'box draft';
       layer.append(draft);
@@ -172,13 +199,13 @@ export async function openRedactor(doc, entry, { crop = false } = {}) {
 
       const gesture = new AbortController();
       const options = { signal: gesture.signal };
-      const finish = (made) => {
+      const finish = (/** @type {Rect | null} */ made) => {
         gesture.abort();
         if (made && made.w >= MIN_SIZE && made.h >= MIN_SIZE) add(made);
         draw();
       };
-      layer.addEventListener('pointermove', (e) => place(draft, spanTo(point(e))), options);
-      layer.addEventListener('pointerup', (e) => finish(spanTo(point(e))), options);
+      layer.addEventListener('pointermove', (/** @type {PointerEvent} */ e) => place(draft, spanTo(point(e))), options);
+      layer.addEventListener('pointerup', (/** @type {PointerEvent} */ e) => finish(spanTo(point(e))), options);
       layer.addEventListener('pointercancel', () => finish(null), options);
     },
     { signal },
@@ -200,8 +227,8 @@ export async function openRedactor(doc, entry, { crop = false } = {}) {
     { signal },
   );
   draw();
-  return askDialog(dialog, 'redact-cancel', (finish, closed) => {
+  return /** @type {Promise<Rect[] | { rect: Rect | null, remove: boolean } | null>} */ (askDialog(dialog, 'redact-cancel', (finish, closed) => {
     closed.addEventListener('abort', () => session.abort());
     byId('redact-done').addEventListener('click', () => finish(crop ? { rect: rectangles[0] ?? null, remove: remove.checked } : rectangles), { signal: closed });
-  });
+  }));
 }

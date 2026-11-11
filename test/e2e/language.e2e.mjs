@@ -134,7 +134,7 @@ test('an error of a library is told in the language of the interface, and its de
   });
   const logged = app.errors.length;
   await page.locator('#download-all').click();
-  await page.waitForFunction(() => document.getElementById('pages-status').textContent.startsWith('Échec'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent.startsWith('Échec'));
   assert.equal(await page.locator('#pages-status').innerText(), fill(texts.fr['status.failed'], { message: texts.fr['error.unknown'] }));
   const errors = app.errors.splice(logged);
   assert.equal(errors.length, 1);

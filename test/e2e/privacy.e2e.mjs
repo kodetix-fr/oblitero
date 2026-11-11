@@ -30,7 +30,7 @@ function tryChannel([url, name]) {
       const sink = document.createElement('iframe'); sink.name = 'sink'; document.body.append(sink);
       const f = document.createElement('form'); f.action = `${url}/post`; f.method = 'post'; f.target = 'sink'; document.body.append(f); f.submit();
     },
-    importScripts: () => self.importScripts(`${url}/w.js`),
+    importScripts: () => /** @type {Window & typeof globalThis & { importScripts: (url: string) => void }} */ (self).importScripts(`${url}/w.js`),
   };
   if (name === undefined) return Object.keys(attempts);
   try {
@@ -86,7 +86,7 @@ test('the app: every channel is blocked by the policy, and the server sees no re
   const page = await app.context.newPage();
   const violations = [];
   await page.exposeFunction('reportViolation', (directive) => violations.push(directive));
-  await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (event) => window.reportViolation(event.effectiveDirective)));
+  await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (event) => /** @type {Window & typeof globalThis & { reportViolation: (directive: string) => void }} */ (window).reportViolation(event.effectiveDirective)));
   await page.goto(`chrome-extension://${app.id}/app.html`);
   // The browser opens a bare connection ahead of its policy check for a preconnect and for a frame: no request
   // follows, and manifest.test.js fails if the code gains one.

@@ -2,11 +2,13 @@ const THRESHOLD = 4;
 
 // A drag that starts on the background of the stage draws a rectangle; the pages it touches are selected (Shift or Ctrl/Cmd
 // keeps the current selection). A plain click on the background clears the selection. `cards` maps the page ids to their buttons.
+/** @param {HTMLElement} stage @param {{ enabled: () => boolean, selection: () => Iterable<number>, select: (ids: Set<number>) => void, cards: Map<number, HTMLElement> }} options */
 export function initMarquee(stage, { enabled, selection, select, cards }) {
   stage.addEventListener('pointerdown', (/** @type {PointerEvent} */ event) => {
     if (event.button !== 0 || !enabled()) return;
     if (/** @type {Element} */ (event.target).closest('.card, .cut, button, input')) return;
     event.preventDefault();
+    /** @type {Set<number>} */
     const keep = event.shiftKey || event.metaKey || event.ctrlKey ? new Set(selection()) : new Set();
     const start = { x: event.clientX, y: event.clientY };
     const band = document.createElement('div');

@@ -147,7 +147,7 @@ test('a shape turns with its page, and an arrow has its head at the second point
 test('shapes are drawn in the page content: a frame, a highlight that lets the page through, lines for an arrow', async () => {
   const document = await PDFDocument.create();
   const page = document.addPage([300, 200]);
-  await drawMarks(document, page, [shapeMark('rect', 0.1, 0.1, 0.3, 0.3, 'red'), shapeMark('highlight', 0.5, 0.5, 0.9, 0.6), shapeMark('arrow', 0.1, 0.9, 0.5, 0.5, 'black')], newCache());
+  await drawMarks(document, page, [shapeMark('rect', 0.1, 0.1, 0.3, 0.3, 'red'), shapeMark('highlight', 0.5, 0.5, 0.9, 0.6, 'red'), shapeMark('arrow', 0.1, 0.9, 0.5, 0.5, 'black')], newCache());
   const content = Buffer.from(document.context.lookup(page.node.Contents().get(0)).getUnencodedContents()).toString();
   assert.equal((content.match(/^S$/gm) ?? []).length, 4);
   assert.equal((content.match(/^f$/gm) ?? []).length, 1);

@@ -37,7 +37,7 @@ test('a long press with a finger drags a page, with the same ghost and insertion
   await touch('touchMove', x2 + 60, y2);
   assert.equal(await page.locator('#grid [data-drop="after"]').count(), 1);
   await touch('touchEnd');
-  await page.waitForFunction((first) => document.querySelector('#grid li:last-child').dataset.id === first, before[0]);
+  await page.waitForFunction((first) => /** @type {HTMLElement} */ (document.querySelector('#grid li:last-child')).dataset.id === first, before[0]);
   assert.deepEqual(await labels(), [before[1], before[2], before[0]]);
   assert.equal(await page.locator('.drag-image.held').count(), 0);
   assert.equal(await page.locator('#grid [aria-pressed="true"]').count(), 0);

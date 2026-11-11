@@ -4,13 +4,19 @@ import { clamp } from './math.js';
 import { shapeMark } from './marks.js';
 import { t } from './i18n.js';
 
+/** @typedef {import('./pages-model.js').Page} Page */
+/** @typedef {import('./marks.js').ShapeMark} ShapeMark */
+/** @typedef {import('./page-output.js').RenderDoc} RenderDoc */
+/** @typedef {{ x: number, y: number }} Point */
+
 const MIN_LENGTH = 0.01;
 const STEP = 0.01;
 const BIG_STEP = 0.05;
-const inPage = (value) => clamp(value, 0, 1);
+const inPage = (/** @type {number} */ value) => clamp(value, 0, 1);
 
 // Resolves with the shapes of the page once the user is done (those it had, and the new ones), or null when they cancel. The
 // page is shown whole, with its other marks.
+/** @param {RenderDoc} doc @param {Page} entry */
 export async function openDrawing(doc, entry) {
   const dialog = byId('draw-dialog');
   const stage = byId('draw-stage');
@@ -38,8 +44,8 @@ export async function openDrawing(doc, entry) {
   /** @type {ReturnType<typeof shapeMark> | null} */
   let draft = null;
   let cursor = { x: 0.5, y: 0.5 };
-  const make = (from, to) => shapeMark(tool(), from.x, from.y, to.x, to.y, color.value);
-  const say = (key) => {
+  const make = (/** @type {Point} */ from, /** @type {Point} */ to) => shapeMark(tool(), from.x, from.y, to.x, to.y, color.value);
+  const say = (/** @type {string} */ key) => {
     live.textContent = t(key, { n: shapes.length });
   };
 
@@ -52,7 +58,7 @@ export async function openDrawing(doc, entry) {
     clear.disabled = shapes.length === 0;
   }
 
-  const keep = (shape) => {
+  const keep = (/** @type {ShapeMark} */ shape) => {
     draft = null;
     if (Math.hypot(shape.x2 - shape.x1, shape.y2 - shape.y1) < MIN_LENGTH) return say('draw.say-small');
     shapes = [...shapes, shape];
@@ -65,7 +71,7 @@ export async function openDrawing(doc, entry) {
   let anchor = null;
   layer.addEventListener(
     'keydown',
-    (event) => {
+    (/** @type {KeyboardEvent} */ event) => {
       const arrow = ARROWS[event.key];
       if (arrow) {
         event.preventDefault();
@@ -95,18 +101,18 @@ export async function openDrawing(doc, entry) {
   );
   layer.addEventListener(
     'pointerdown',
-    (event) => {
+    (/** @type {PointerEvent} */ event) => {
       const bounds = layer.getBoundingClientRect();
-      const point = (e) => ({ x: inPage((e.clientX - bounds.left) / bounds.width), y: inPage((e.clientY - bounds.top) / bounds.height) });
+      const point = (/** @type {PointerEvent} */ e) => ({ x: inPage((e.clientX - bounds.left) / bounds.width), y: inPage((e.clientY - bounds.top) / bounds.height) });
       const from = point(event);
       layer.setPointerCapture(event.pointerId);
       const gesture = new AbortController();
       const options = { signal: gesture.signal };
-      layer.addEventListener('pointermove', (e) => {
+      layer.addEventListener('pointermove', (/** @type {PointerEvent} */ e) => {
         draft = make(from, point(e));
         draw();
       }, options);
-      layer.addEventListener('pointerup', (e) => {
+      layer.addEventListener('pointerup', (/** @type {PointerEvent} */ e) => {
         gesture.abort();
         keep(make(from, point(e)));
         draw();
@@ -122,9 +128,9 @@ export async function openDrawing(doc, entry) {
   undo.addEventListener('click', () => ((shapes = shapes.slice(0, -1)), draw()), { signal });
   clear.addEventListener('click', () => ((shapes = []), draw()), { signal });
   draw();
-  return askDialog(dialog, 'draw-cancel', (finish, closed) => {
+  return /** @type {Promise<ShapeMark[] | null>} */ (askDialog(dialog, 'draw-cancel', (finish, closed) => {
     closed.addEventListener('abort', () => session.abort());
     byId('draw-done').addEventListener('click', () => finish(shapes), { signal: closed });
     queueMicrotask(() => layer.focus());
-  });
+  }));
 }

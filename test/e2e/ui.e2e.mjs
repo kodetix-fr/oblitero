@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { launchExtension, writePdf } from './support/browser.mjs';
 
+/** @typedef {Window & typeof globalThis & { wheelHandled: Promise<void> }} WheelWindow */
+
 const twoFiles = async (app, page) => {
   const first = await writePdf(app.dir, 'first.pdf', [{ size: 300, text: 'A1' }, { size: 300, text: 'A2' }]);
   const second = await writePdf(app.dir, 'second.pdf', [{ size: 300, text: 'B1' }]);
@@ -76,10 +78,10 @@ test('the stamps dialog folds what is off and previews what is on', async () => 
 
     await page.locator('#watermark-on').check();
     assert.equal(await page.locator('#watermark-text').isVisible(), true);
-    await page.waitForFunction((old) => document.querySelector('#stamp-canvas canvas').toDataURL() !== old, plain);
+    await page.waitForFunction((old) => /** @type {HTMLCanvasElement} */ (document.querySelector('#stamp-canvas canvas')).toDataURL() !== old, plain);
 
     await page.locator('#stamp-range').fill('3');
-    await page.waitForFunction(() => document.querySelector('#stamp-preview-page').textContent === 'Page 3');
+    await page.waitForFunction(() => /** @type {HTMLElement} */ (document.querySelector('#stamp-preview-page')).textContent === 'Page 3');
     assert.deepEqual(app.errors, []);
   } finally {
     await app.close();
@@ -130,10 +132,10 @@ test('the preview follows the selection and turns pages with the mouse wheel', a
     const { pause, flipped } = await page.evaluate(async () => ({ pause: (await import('/preview-view.js')).WHEEL_PAUSE_MS, flipped: performance.now() }));
     await page.waitForFunction(({ pause, flipped }) => performance.now() - flipped > pause, { pause, flipped });
     await page.evaluate(() => {
-      window.wheelHandled = new Promise((resolve) => document.getElementById('preview-dialog').addEventListener('wheel', () => resolve(), { once: true }));
+      /** @type {WheelWindow} */ (window).wheelHandled = /** @type {Promise<void>} */ (new Promise((resolve) => /** @type {HTMLElement} */ (document.getElementById('preview-dialog')).addEventListener('wheel', () => resolve(), { once: true })));
     });
     await page.mouse.wheel(0, 120);
-    await page.evaluate(() => window.wheelHandled);
+    await page.evaluate(() => /** @type {WheelWindow} */ (window).wheelHandled);
     assert.equal(await page.locator('#preview-count').innerText(), 'Page 2 of 2');
     await page.locator('#preview-close').click();
 

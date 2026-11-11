@@ -23,7 +23,7 @@ test('the extension asks for no permission', async () => {
 
 test('the toolbar icon opens the app in a tab', async () => {
   const opened = app.context.waitForEvent('page');
-  await app.worker.evaluate(() => chrome.action.onClicked.dispatch({ id: 1 }));
+  await app.worker.evaluate(() => /** @type {chrome.events.Event<(tab: chrome.tabs.Tab) => void> & { dispatch: (tab: { id: number }) => void }} */ (chrome.action.onClicked).dispatch({ id: 1 }));
   const page = await opened;
   await page.waitForURL(`chrome-extension://${app.id}/app.html`);
   await page.close();

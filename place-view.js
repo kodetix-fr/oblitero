@@ -4,10 +4,14 @@ import { ARROWS, askDialog, byId, context2d, fitScale, query } from './dom.js';
 import { clamp } from './math.js';
 import { failureText, t } from './i18n.js';
 
+/** @typedef {{ kind: 'image', png: Uint8Array, aspect: number } | { kind: 'text', text: string, size: number }} Draft */
+/** @typedef {{ kind: 'text', text: string, size: number, x: number, y: number } | { kind: 'image', png: Uint8Array, x: number, y: number, w: number, h: number }} PlacedMark */
+
 const STEP = 0.01;
 
 // Puts a picture or a line of text on a page. `draft` is { kind: 'image', png, aspect } or { kind: 'text', text, size };
 // resolves with { mark, scope } (scope: page, selection or all) or null when the user cancels.
+/** @param {{ doc: import('./page-output.js').RenderDoc, entry: import('./pages-model.js').Page, draft: Draft, number: number, selectedCount: number }} options */
 export async function placeMark({ doc, entry, draft, number, selectedCount }) {
   const dialog = byId('place-dialog');
   const stage = byId('place-stage');
@@ -38,7 +42,7 @@ export async function placeMark({ doc, entry, draft, number, selectedCount }) {
   byId('place-size-field').hidden = !isText;
   error.textContent = '';
 
-  const measure = (text, size) => {
+  const measure = (/** @type {string} */ text, /** @type {number} */ size) => {
     const context = context2d(document.createElement('canvas'));
     context.font = `${size * stageWidth}px Helvetica, Arial, sans-serif`;
     return context.measureText(text || ' ').width / stageWidth;
@@ -62,7 +66,7 @@ export async function placeMark({ doc, entry, draft, number, selectedCount }) {
   /** @type {string | null} */
   let url = null;
   if (!isText) {
-    url = URL.createObjectURL(new Blob([draft.png], { type: 'image/png' }));
+    url = URL.createObjectURL(new Blob([/** @type {Uint8Array<ArrayBuffer>} */ (draft.png)], { type: 'image/png' }));
     const picture = Object.assign(document.createElement('img'), { src: url, alt: '' });
     const handle = Object.assign(document.createElement('span'), { className: 'handle' });
     element.append(picture, handle);
@@ -70,7 +74,7 @@ export async function placeMark({ doc, entry, draft, number, selectedCount }) {
       event.stopPropagation();
       handle.setPointerCapture(event.pointerId);
       const start = { x: event.clientX, width: mark.w };
-      const move = (e) => {
+      const move = (/** @type {PointerEvent} */ e) => {
         mark.w = clamp(start.width + (e.clientX - start.x) / stageWidth, 0.04, 1 - mark.x);
         keepInside();
         layout();
@@ -97,7 +101,7 @@ export async function placeMark({ doc, entry, draft, number, selectedCount }) {
     if (event.target !== element && /** @type {Element} */ (event.target).tagName !== 'IMG') return;
     element.setPointerCapture(event.pointerId);
     const start = { x: event.clientX, y: event.clientY, mx: mark.x, my: mark.y };
-    const move = (e) => {
+    const move = (/** @type {PointerEvent} */ e) => {
       mark.x = start.mx + (e.clientX - start.x) / stageWidth;
       mark.y = start.my + (e.clientY - start.y) / stageHeight;
       layout();
@@ -144,7 +148,7 @@ export async function placeMark({ doc, entry, draft, number, selectedCount }) {
     }, { signal });
   }
 
-  return askDialog(dialog, 'place-cancel', (finish, closed) => {
+  return /** @type {Promise<{ mark: PlacedMark, scope: string } | null>} */ (askDialog(dialog, 'place-cancel', (finish, closed) => {
     closed.addEventListener('abort', () => {
       session.abort();
       if (url) URL.revokeObjectURL(url);
@@ -170,5 +174,5 @@ export async function placeMark({ doc, entry, draft, number, selectedCount }) {
       { signal: closed },
     );
     queueMicrotask(() => element.focus());
-  });
+  }));
 }

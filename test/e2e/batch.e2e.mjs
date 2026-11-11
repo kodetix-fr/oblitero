@@ -30,7 +30,7 @@ test('five files give five PDFs in a ZIP, each with its own pages and the change
   const files = readZip(readFileSync(await download.path()));
   assert.deepEqual(files.map((file) => file.name).sort(), ['file-1.pdf', 'file-2.pdf', 'file-3.pdf', 'file-4.pdf', 'file-5.pdf', 'report.txt']);
   for (const file of files.filter((entry) => entry.name.endsWith('.pdf'))) {
-    const n = Number(/file-(\d)/.exec(file.name)[1]);
+    const n = Number(/** @type {RegExpExecArray} */ (/file-(\d)/.exec(file.name))[1]);
     const document = await PDFDocument.load(file.data);
     assert.equal(document.getPageCount(), n);
     assert.ok(document.getPages().every((p) => p.getRotation().angle === 90 && Math.round(p.getWidth()) === 200 + n));

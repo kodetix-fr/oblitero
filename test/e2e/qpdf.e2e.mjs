@@ -29,19 +29,21 @@ test('qpdf in the extension opens files encrypted with RC4 40 and 128 bits, AES-
     for (const [name, bits, weak] of [['rc4-40', '40', true], ['rc4-128', '128', true], ['aes-128', '128', false], ['aes-256', '256', false]]) {
       const extra = bits === '128' && !weak ? ['--use-aes=y'] : [];
       const made = await runQpdf(bytes, [...(weak ? ['--allow-weak-crypto'] : []), '--encrypt', '--user-password=s3cret', '--owner-password=boss', `--bits=${bits}`, ...extra, '--']);
+      const output = /** @type {Uint8Array} */ (made.output);
       let encrypted = false;
       try {
-        await PDFDocument.load(made.output);
+        await PDFDocument.load(output);
       } catch {
         encrypted = true;
       }
+      /** @type {boolean | null} */
       let wrong = null;
       try {
-        await decryptPdf(made.output, 'nope');
+        await decryptPdf(output, 'nope');
       } catch (error) {
         wrong = error instanceof WrongPassword;
       }
-      const clear = await PDFDocument.load(await decryptPdf(made.output, 's3cret'));
+      const clear = await PDFDocument.load(await decryptPdf(output, 's3cret'));
       found[name] = { made: made.code, encrypted, wrong, pages: clear.getPageCount() };
     }
     return found;
@@ -58,7 +60,7 @@ async function encrypted(name, user, pages) {
       const source = await PDFDocument.create();
       for (let i = 0; i < pages; i++) source.addPage([200 + i, 300]);
       const made = await runQpdf(await source.save(), ['--encrypt', `--user-password=${user}`, '--owner-password=boss', '--bits=256', '--']);
-      return [...made.output];
+      return [.../** @type {Uint8Array} */ (made.output)];
     },
     { user, pages },
   );
@@ -74,7 +76,7 @@ test('a protected file asks for its password, says when it is wrong, and opens; 
   assert.match(await view.locator('#password-file').innerText(), /locked\.pdf/);
   await view.locator('#password-input').fill('wrong');
   await view.locator('#password-open').click();
-  await view.waitForFunction(() => document.getElementById('password-error').textContent.length > 0);
+  await view.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('password-error')).textContent.length > 0);
   await view.locator('#password-input').fill('secret');
   await view.locator('#password-input').press('Enter');
   await view.locator('#grid li').nth(2).waitFor();

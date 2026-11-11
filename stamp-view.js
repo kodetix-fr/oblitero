@@ -5,6 +5,10 @@ import { readPhoto } from './photo.js';
 import { PDFDocument } from './vendor/pdf-lib.esm.min.js';
 import { failureText, t } from './i18n.js';
 
+/** @typedef {import('./stamps.js').StampSettings} StampSettings */
+/** @typedef {import('./stamps.js').StampImage & { name: string }} NamedImage */
+
+/** @type {{ numbers: import('./stamps.js').NumberStamp, watermark: import('./stamps.js').WatermarkStamp, bates: import('./stamps.js').BatesStamp, stamp: import('./stamps.js').MarkStamp, header: import('./stamps.js').BandStamp, footer: import('./stamps.js').BandStamp }} */
 const DEFAULTS = {
   numbers: { position: 'bottom-center', format: 'of', first: 1, size: 10, skipFirst: false },
   watermark: { kind: 'text', text: 'DRAFT', size: 72, opacity: 0.25, angle: 45, scale: 50, tile: false, image: null },
@@ -16,15 +20,15 @@ const DEFAULTS = {
 
 export function initStamps() {
   const dialog = byId('stamp-dialog');
-  const field = (id) => byId(id);
+  const field = (/** @type {string} */ id) => byId(id);
   for (const id of ['numbers-position', 'bates-position', 'mark-position']) {
     fillOptions(field(id), 'position.', POSITIONS);
   }
   field('numbers-format').replaceChildren(...FORMATS.map(([value, text]) => Object.assign(document.createElement('option'), { value, textContent: text })));
 
-  /** @type {{ bytes: Uint8Array, name: string, kind?: string } | null} */
+  /** @type {NamedImage | null} */
   let image = null;
-  /** @type {{ bytes: Uint8Array, name: string, kind?: string } | null} */
+  /** @type {NamedImage | null} */
   let markImage = null;
   /** @type {{ bytes: Uint8Array, name: string } | null} */
   let sheet = null;
@@ -93,6 +97,7 @@ export function initStamps() {
     schedulePreview();
   });
 
+  /** @param {StampSettings} current */
   function show(current) {
     const numbers = current.numbers ?? DEFAULTS.numbers;
     const watermark = current.watermark ?? DEFAULTS.watermark;
@@ -106,14 +111,14 @@ export function initStamps() {
     field('watermark-kind').value = watermark.kind ?? 'text';
     field('watermark-scale').value = String(watermark.scale ?? 50);
     field('watermark-tile').checked = !!watermark.tile;
-    image = watermark.image ?? null;
+    image = /** @type {NamedImage | null} */ (watermark.image ?? null);
     showImageName();
     syncKind();
     field('watermark-text').value = watermark.text;
     field('watermark-size').value = String(watermark.size);
     field('watermark-angle').value = String(watermark.angle);
     field('watermark-opacity').value = String(Math.round(watermark.opacity * 100));
-    for (const band of ['header', 'footer']) {
+    for (const band of /** @type {const} */ (['header', 'footer'])) {
       const settings = current[band] ?? DEFAULTS[band];
       field(`${band}-on`).checked = !!current[band];
       field(`${band}-text`).value = settings.text;
@@ -122,11 +127,11 @@ export function initStamps() {
     }
     const bates = current.bates ?? DEFAULTS.bates;
     field('bates-on').checked = !!current.bates;
-    for (const key of ['prefix', 'suffix', 'first', 'digits', 'position', 'size']) field(`bates-${key}`).value = String(bates[key]);
+    for (const key of /** @type {const} */ (['prefix', 'suffix', 'first', 'digits', 'position', 'size'])) field(`bates-${key}`).value = String(bates[key]);
     const mark = current.stamp ?? DEFAULTS.stamp;
     field('mark-on').checked = !!current.stamp;
-    for (const key of ['kind', 'text', 'size', 'scale', 'position']) field(`mark-${key}`).value = String(mark[key]);
-    markImage = mark.image ?? null;
+    for (const key of /** @type {const} */ (['kind', 'text', 'size', 'scale', 'position'])) field(`mark-${key}`).value = String(mark[key]);
+    markImage = /** @type {NamedImage | null} */ (mark.image ?? null);
     showMarkImageName();
     syncMarkKind();
     field('letterhead-on').checked = !!current.letterhead;
@@ -138,11 +143,12 @@ export function initStamps() {
     field('stamp-error').textContent = '';
   }
 
-  const number = (id, fallback, min, max) => clamp(Math.round(Number(field(id).value)) || fallback, min, max);
+  const number = (/** @type {string} */ id, /** @type {number} */ fallback, /** @type {number} */ min, /** @type {number} */ max) => clamp(Math.round(Number(field(id).value)) || fallback, min, max);
 
-  const band = (name) =>
+  const band = (/** @type {string} */ name) =>
     field(`${name}-on`).checked ? { text: field(`${name}-text`).value.trim(), align: field(`${name}-align`).value, size: number(`${name}-size`, 10, 6, 48) } : null;
 
+  /** @returns {StampSettings} */
   function read() {
     return {
       header: band('header'),
@@ -197,9 +203,11 @@ export function initStamps() {
   }
 
   // Resolves with the settings the user applied, or null when they cancel.
+  /** @param {StampSettings} current @param {(settings: StampSettings) => Promise<{ canvas: HTMLCanvasElement, caption: string }>} preview */
   function edit(current, preview) {
     show(current);
-    return askDialog(dialog, 'stamp-cancel', (finish, signal) => {
+    return /** @type {Promise<StampSettings | null>} */ (askDialog(dialog, 'stamp-cancel', (finish, signal) => {
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
       let timer;
       let latest = 0;
       const drawPreview = async () => {
@@ -240,7 +248,7 @@ export function initStamps() {
         },
         { signal },
       );
-    });
+    }));
   }
 
   return { edit };

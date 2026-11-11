@@ -27,7 +27,8 @@ export function minorBefore(a, b) {
   return xa < ya || (xa === ya && xb < yb);
 }
 
-const count = (v) => (Number.isInteger(v) && v >= 0 && v <= 1e6 ? v : null);
+/** @param {unknown} v */
+const count = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1e6 ? v : null);
 
 /**
  * What was stored, made safe: anything unknown or out of range falls back to the start. `next: null` is kept: it means "never".

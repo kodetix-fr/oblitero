@@ -60,7 +60,7 @@ export class Failure extends Error {
   }
 }
 
-/** What to tell the user about an error: its own text for a Failure, a sentence for any other, which goes to the console. */
+/** What to tell the user about an error: its own text for a Failure, a sentence for any other, which goes to the console. @param {unknown} error */
 export function failureText(error) {
   if (error instanceof Failure) return error.message;
   console.error('Oblitero:', error);

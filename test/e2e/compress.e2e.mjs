@@ -50,7 +50,7 @@ async function downloaded(trigger) {
   return { bytes: readFileSync(await download.path()), name: download.suggestedFilename() };
 }
 
-const settled = () => page.waitForFunction(() => !/^(Preparing|Compressing)/.test(document.getElementById('pages-status').textContent), null, { timeout: 60000 });
+const settled = () => page.waitForFunction(() => !/^(Preparing|Compressing)/.test(/** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent), null, { timeout: 60000 });
 
 test('a PDF full of photos gets smaller at each level, and still holds its text and its picture', async () => {
   await page.setInputFiles('#pages-file', source);
@@ -66,13 +66,13 @@ test('a PDF full of photos gets smaller at each level, and still holds its text 
     sizes[level] = bytes.length;
     if (level === 'Light') continue;
     const checked = await page.evaluate(async (bytes) => {
-      const { openRender, renderPage } = await import('./render.js');
+      const { openRender, renderPage } = await import('/render.js');
       const doc = await openRender(new Uint8Array(bytes));
       const sheet = await doc.getPage(1);
       const text = (await sheet.getTextContent()).items.map((item) => item.str).join(' ');
       const canvas = document.createElement('canvas');
       await renderPage(doc, 0, 0, canvas, 0.5);
-      const { data } = canvas.getContext('2d').getImageData(canvas.width >> 1, Math.round(canvas.height * 0.45), 1, 1);
+      const { data } = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(canvas.width >> 1, Math.round(canvas.height * 0.45), 1, 1);
       return { pages: doc.numPages, text, ink: data[0] + data[1] + data[2] };
     }, Array.from(bytes));
     assert.equal(checked.pages, 1);
@@ -86,17 +86,17 @@ test('a PDF full of photos gets smaller at each level, and still holds its text 
 test('the status says the size before and after, and a file that is not a PDF is refused', async () => {
   await page.getByRole('radio', { name: 'Balanced' }).check();
   await downloaded(() => page.locator('#download-all').click());
-  await page.waitForFunction(() => /^Compressed from/.test(document.getElementById('pages-status').textContent));
+  await page.waitForFunction(() => /^Compressed from/.test(/** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent));
   assert.match(await page.locator('#pages-status').innerText(), /^Compressed from [\d.]+ [KM]B to [\d.]+ [KM]B\.$/);
 
   await page.getByRole('radio', { name: 'None' }).check();
   await downloaded(() => page.locator('#download-all').click());
-  await page.waitForFunction(() => document.getElementById('pages-status').textContent === '');
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent === '');
 
   const text = join(app.dir, 'fake.pdf');
   writeFileSync(text, 'not a pdf at all');
   await page.setInputFiles('#pages-file', text);
-  await page.waitForFunction(() => document.getElementById('pages-status').textContent.includes('Cannot read fake.pdf'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent.includes('Cannot read fake.pdf'));
   assert.equal(await page.locator('#grid li').count(), 1);
 });
 
@@ -111,7 +111,7 @@ test('the same page is shown before and after, with a line to compare them', asy
   assert.match(await page.locator('#compare-after-size').innerText(), /^[\d.]+ [KM]B$/);
 
   const difference = await page.evaluate(() => {
-    const [before, after] = document.querySelectorAll('#compare-pages canvas');
+    const [before, after] = /** @type {NodeListOf<HTMLCanvasElement>} */ (document.querySelectorAll('#compare-pages canvas'));
     const read = (canvas) => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
     const [a, b] = [read(before), read(after)];
     let total = 0;
@@ -150,17 +150,17 @@ test('the pages of a longer result can be turned, and the comparison starts agai
   await page.setInputFiles('#pages-file', album);
   await page.locator('#grid li').nth(3).waitFor();
   await page.locator('#compare-open').click();
-  await page.waitForFunction(() => document.getElementById('compare-page').textContent === 'Page 1 of 4');
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('compare-page')).textContent === 'Page 1 of 4');
   await page.locator('#compare-next').click();
-  await page.waitForFunction(() => document.getElementById('compare-page').textContent === 'Page 2 of 4');
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('compare-page')).textContent === 'Page 2 of 4');
   await page.locator('#compare-next').click();
   await page.locator('#compare-next').click();
-  await page.waitForFunction(() => document.getElementById('compare-page').textContent === 'Page 4 of 4');
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('compare-page')).textContent === 'Page 4 of 4');
   assert.equal(await page.locator('#compare-next').isDisabled(), true);
   await page.locator('#compare-close').click();
   await page.locator('#compare-dialog').waitFor({ state: 'hidden' });
   await settled();
   await page.locator('#compare-open').click();
-  await page.waitForFunction(() => document.getElementById('compare-page').textContent === 'Page 1 of 4');
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('compare-page')).textContent === 'Page 1 of 4');
   await page.locator('#compare-close').click();
 });

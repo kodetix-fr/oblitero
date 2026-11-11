@@ -13,6 +13,7 @@ function savedSetting() {
   }
 }
 
+/** @param {string} value */
 function saveSetting(value) {
   try {
     if (value === 'auto') localStorage.removeItem(STORAGE_KEY);
@@ -23,7 +24,7 @@ function saveSetting(value) {
   return true;
 }
 
-const useLanguage = async (setting) => setLanguage(await loadLanguage(resolveLanguage(setting, chrome.i18n.getUILanguage())));
+const useLanguage = async (/** @type {string} */ setting) => setLanguage(await loadLanguage(resolveLanguage(setting, chrome.i18n.getUILanguage())));
 
 await useLanguage(savedSetting());
 applyDom();
@@ -35,7 +36,7 @@ picker.replaceChildren(
   ...['auto', ...Object.keys(LANGUAGES)].map((value) => {
     const option = Object.assign(document.createElement('option'), { value });
     if (value === 'auto') setI18n(option, 'language.auto');
-    else option.textContent = LANGUAGES[value];
+    else option.textContent = LANGUAGES[/** @type {keyof typeof LANGUAGES} */ (value)];
     return option;
   }),
 );
@@ -52,7 +53,7 @@ picker.addEventListener('change', async () => {
 /** @param {DragEvent} event @returns {event is DragEvent & { dataTransfer: DataTransfer }} */
 const dragsFiles = (event) => !!event.dataTransfer && [...event.dataTransfer.types].includes('Files');
 const hint = byId('dropHint');
-const showHint = (on) => {
+const showHint = (/** @type {boolean} */ on) => {
   hint.hidden = !on;
   if (on) hint.firstElementChild.textContent = t(pages.hasDocument() ? 'drop.add' : 'drop.start');
 };

@@ -1,8 +1,10 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "types": ["node", "chrome"]
+    "types": ["node", "chrome"],
+    "noImplicitAny": false,
+    "paths": { "/*": ["./*"] }
   },
-  "include": ["*.js", "scripts/package.mjs"],
+  "include": ["*.js", "scripts/*.mjs", "test/e2e/**/*.mjs"],
   "exclude": ["node_modules", "dist", "vendor"]
 }

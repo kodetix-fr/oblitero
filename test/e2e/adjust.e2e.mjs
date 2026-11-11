@@ -28,6 +28,7 @@ async function barPdf() {
 
 // Whether the points (in points from the top left) of the first page of `bytes` are dark, drawn by PDF.js in the extension,
 // with the angle and the mirror of `adjusted` when it is given.
+/** @param {{ angle: number, flip: boolean } | null} [adjusted] */
 async function dark(page, bytes, points, adjusted = null) {
   return page.evaluate(
     async ({ data, points, adjusted }) => {
@@ -35,7 +36,7 @@ async function dark(page, bytes, points, adjusted = null) {
       const doc = await openRender(new Uint8Array(data));
       const canvas = document.createElement('canvas');
       await renderPage(doc, 0, 0, canvas, 1, adjusted);
-      const context = canvas.getContext('2d');
+      const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
       return points.map(([x, y]) => context.getImageData(x, y, 1, 1).data[0] < 100);
     },
     { data: [...bytes], points, adjusted },

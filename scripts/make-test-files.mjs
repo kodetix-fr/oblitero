@@ -86,11 +86,11 @@ await write(
   await textPages(
     [LETTER, LETTER, LETTER],
     (page, { font, bold, index }) => {
-      const pages = [
+      const pages = /** @type {[string, string[]][]} */ ([
         ['Contrat de prestation', ['Entre : Jean Dupont, 12 rue des Lilas, 75011 Paris', 'Telephone : 06 12 34 56 78', 'Email : jean.dupont@example.org', `Numero de securite sociale : ${fake.ssn}`, '', 'Objet : prestation de conseil, 10 jours.']],
         ['Conditions financieres', ['Montant : 8 500 EUR HT', `IBAN : ${fake.iban}`, 'BIC : AGRIFRPP', `Carte : ${fake.card}, expire 09/28`, '', 'Paiement a 30 jours.']],
         ['Signatures', ['Fait a Paris, le 1er novembre 2026.', '', 'Pour le client :', 'Pour le prestataire : Jean Dupont']],
-      ][index];
+      ])[index];
       page.drawText(pages[0], { x: 56, y: 730, size: 20, font: bold });
       pages[1].forEach((line, i) => page.drawText(line, { x: 56, y: 690 - i * 24, size: 12, font }));
     },
@@ -332,7 +332,7 @@ exit(d.write(to: URL(fileURLWithPath: a[2]), withOptions: [PDFDocumentWriteOptio
     execFileSync('swift', [script, plain, join(out, 'a-refuser/chiffre-mot-de-passe-secret.pdf')], { stdio: 'pipe' });
     console.log('a-refuser/chiffre-mot-de-passe-secret.pdf (encrypted, password: secret)');
   } catch (error) {
-    console.log(`a-refuser/chiffre-mot-de-passe-secret.pdf skipped: ${String(error.stderr ?? error.message).split('\n')[0]}`);
+    console.log(`a-refuser/chiffre-mot-de-passe-secret.pdf skipped: ${String(/** @type {Error & { stderr?: Buffer }} */ (error).stderr ?? /** @type {Error} */ (error).message).split('\n')[0]}`);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -566,7 +566,7 @@ if (pictures) {
   };
 
   await photoPdf('album-photos.pdf', async (document) => {
-    for (const [name, size] of [['pdf-photo-1.jpg', [A4[1], A4[0]]], ['pdf-photo-2.jpg', A4], ['pdf-photo-3.jpg', [A4[1], A4[0]]]]) {
+    for (const [name, size] of /** @type {[string, number[]][]} */ ([['pdf-photo-1.jpg', [A4[1], A4[0]]], ['pdf-photo-2.jpg', A4], ['pdf-photo-3.jpg', [A4[1], A4[0]]]])) {
       const image = await document.embedJpg(pictures[name]);
       const page = document.addPage(size);
       const { width, height } = fit(image, [size[0] - 40, size[1] - 40]);
@@ -615,7 +615,7 @@ if (pictures) {
       document.addPage(A4).drawImage(await document.embedJpg(bytes), { x: 40, y: 300, width: 515, height: 343 });
     });
   } catch (error) {
-    console.log(`compression/scan-gris-jpeg.pdf skipped: ${String(error.message).split('\n')[0]}`);
+    console.log(`compression/scan-gris-jpeg.pdf skipped: ${String(/** @type {Error} */ (error).message).split('\n')[0]}`);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

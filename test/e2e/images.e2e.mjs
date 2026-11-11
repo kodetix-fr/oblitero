@@ -25,7 +25,7 @@ async function picture(name, type, width, height, color) {
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
-      const context = canvas.getContext('2d');
+      const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
       context.fillStyle = color;
       context.fillRect(0, 0, width, height);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, 0.9));
@@ -83,13 +83,13 @@ test('photos become the pages of a PDF, in the order of the list, whatever their
   assert.deepEqual(output.getPages().map((p) => [p.getWidth(), p.getHeight()]), [[75, 225], [150, 150], [300, 150]]);
 
   const centres = await page.evaluate(async (bytes) => {
-    const { openRender, renderPage } = await import('./render.js');
+    const { openRender, renderPage } = await import('/render.js');
     const doc = await openRender(new Uint8Array(bytes));
     const out = [];
     for (let i = 0; i < doc.numPages; i++) {
       const canvas = document.createElement('canvas');
       await renderPage(doc, i, 0, canvas, 1);
-      out.push(Array.from(canvas.getContext('2d').getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data.slice(0, 3)));
+      out.push(Array.from(/** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data.slice(0, 3)));
     }
     return out;
   }, Array.from(bytes));
@@ -111,7 +111,7 @@ test('page size and margin change the photo pages, and a photo stored sideways i
 
   await page.locator('#images-size').selectOption('a4');
   await page.locator('#images-margin').selectOption('large');
-  await page.waitForFunction(() => !document.getElementById('pages-status').textContent);
+  await page.waitForFunction(() => !/** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent);
   const a4 = await PDFDocument.load((await downloaded(() => page.locator('#download-all').click())).bytes);
   assert.deepEqual([a4.getPage(0).getWidth(), a4.getPage(0).getHeight()], [595.28, 841.89]);
 });
@@ -124,12 +124,12 @@ test('the page of the photos stays as it is while a photo carries a text or a si
   await page.locator('#place-dialog').waitFor({ state: 'hidden' });
   await page.locator('#grid .mark-text').waitFor();
   await page.locator('#images-size').selectOption('letter');
-  await page.waitForFunction(() => document.getElementById('pages-status').textContent.includes('Remove the redactions'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent.includes('Remove the redactions'));
   assert.equal(await page.locator('#images-size').inputValue(), 'a4');
   await page.locator('#clear-marks').click();
   assert.equal(await page.locator('#undo').isDisabled(), false);
   await page.locator('#images-size').selectOption('letter');
-  await page.waitForFunction(() => document.getElementById('pages-status').textContent.includes('Undo can no longer go back'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent.includes('Undo can no longer go back'));
   assert.equal(await page.locator('#undo').isDisabled(), true);
   const letter = await PDFDocument.load((await downloaded(() => page.locator('#download-all').click())).bytes);
   assert.deepEqual([letter.getPage(0).getWidth(), letter.getPage(0).getHeight()], [612, 792]);
@@ -139,7 +139,7 @@ test('a file that is not an image or a PDF is refused and the others stay', asyn
   const text = join(app.dir, 'note.png');
   writeFileSync(text, 'not an image');
   await page.setInputFiles('#pages-file', [text]);
-  await page.waitForFunction(() => document.getElementById('pages-status').textContent.includes('Cannot read note.png'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent.includes('Cannot read note.png'));
   assert.equal(await page.locator('#grid li').count(), 1);
 });
 

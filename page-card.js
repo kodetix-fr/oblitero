@@ -1,19 +1,26 @@
 import { icon } from './dom.js';
 import { plural, t } from './i18n.js';
 
-const TONES = 7;
-const urls = new WeakMap();
-const revoker = new FinalizationRegistry((url) => URL.revokeObjectURL(url));
+/** @typedef {import('./pages-model.js').Page} Page */
+/** @typedef {import('./marks.js').ImageMark} ImageMark */
+/** @typedef {import('./marks.js').TextMark} TextMark */
 
+const TONES = 7;
+/** @type {WeakMap<Uint8Array, string>} */
+const urls = new WeakMap();
+const revoker = new FinalizationRegistry((/** @type {string} */ url) => URL.revokeObjectURL(url));
+
+/** @param {Uint8Array} png */
 function markUrl(png) {
   if (!urls.has(png)) {
-    const url = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
+    const url = URL.createObjectURL(new Blob([/** @type {Uint8Array<ArrayBuffer>} */ (png)], { type: 'image/png' }));
     urls.set(png, url);
     revoker.register(png, url);
   }
-  return urls.get(png);
+  return /** @type {string} */ (urls.get(png));
 }
 
+/** @param {ImageMark | TextMark} mark */
 function markElement(mark) {
   const element = document.createElement('span');
   Object.assign(element.style, { left: `${mark.x * 100}%`, top: `${mark.y * 100}%` });
@@ -32,6 +39,11 @@ function markElement(mark) {
 }
 
 // The entry of a page in the grid: its button, its thumbnail with what was put on it, and the scissors after it.
+/**
+ * @param {{ page: Page, number: number, name: string, canvas: HTMLCanvasElement, last: boolean, part: number | null,
+ *   fileTone: number | null, tagged: boolean, focused: boolean, pressed: boolean, hasCut: boolean }} card
+ * @param {{ onChoose: (extend: boolean) => void, onOpen: () => void, onFocus: () => void, onCut: () => void }} handlers
+ */
 export function pageCard({ page, number, name, canvas, last, part, fileTone, tagged, focused, pressed, hasCut }, { onChoose, onOpen, onFocus, onCut }) {
   const item = document.createElement('li');
   item.draggable = true;
@@ -74,7 +86,7 @@ export function pageCard({ page, number, name, canvas, last, part, fileTone, tag
     Object.assign(box.style, { left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` });
     thumb.append(box);
   }
-  thumb.append(...page.marks.map(markElement));
+  thumb.append(...page.marks.filter((mark) => mark.kind !== 'shape').map(markElement));
   thumb.style.setProperty('--fit', canvas.style.getPropertyValue('--fit') || '1');
   thumb.style.setProperty('--aspect', canvas.style.getPropertyValue('--aspect') || '1');
   const label = document.createElement('span');

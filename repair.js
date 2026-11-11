@@ -6,6 +6,7 @@ const quiet = { throwOnInvalidObject: false, updateMetadata: false };
 // A damaged PDF (cut short, or with its cross-reference table or its page tree lost) rewritten from the objects that can still
 // be read: every whole page, in the order of the file, under a new page tree. Resolves with the bytes, the pages kept, and the
 // pages the file said it had (null when that is lost too). Throws when no page can be read.
+/** @param {Uint8Array} bytes */
 export async function rebuildPdf(bytes) {
   const end = latin1.decode(bytes).lastIndexOf('endobj');
   if (end < 0) throw new Error('No PDF object');

@@ -21,6 +21,7 @@ test('one result per file, one after the other: a file that fails is reported an
 
 const base = { file: 0, source: 0, rotation: 0, angle: 0, flip: false, redactions: [{ x: 0, y: 0, w: 0.5, h: 0.5 }] };
 const crop = { x: 0, y: 0, w: 0.5, h: 0.5 };
+/** @param {string} value @returns {import('./marks.js').Mark} */
 const text = (value) => ({ kind: 'text', text: value, x: 0, y: 0, size: 0.02, turn: 0 });
 
 test('burnKey: marks tell two cropped pages apart only when the crop removes what is outside', () => {
@@ -33,6 +34,7 @@ test('burnKey: marks tell two cropped pages apart only when the crop removes wha
 
 test('burnKey: a picture mark is told by identity, not by its bytes', () => {
   const entry = { ...base, crop: { ...crop, remove: true } };
+  /** @param {Uint8Array} png @returns {import('./marks.js').Mark} */
   const image = (png) => ({ kind: 'image', png, x: 0, y: 0, w: 0.1, h: 0.1, turn: 0 });
   const png = new Uint8Array([1, 2, 3]);
   assert.equal(burnKey({ ...entry, marks: [image(png)] }), burnKey({ ...entry, marks: [image(png)] }));

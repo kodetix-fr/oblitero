@@ -20,6 +20,7 @@ async function update(change) {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction('kv', 'readwrite');
       const store = tx.objectStore('kv');
+      /** @type {import('./about-pure.js').Notice} */
       let next;
       const get = store.get(KEY);
       get.onsuccess = () => {

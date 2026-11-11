@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { PDFDocument } from '../../vendor/pdf-lib.esm.min.js';
 import { launchExtension, writePdf } from './support/browser.mjs';
 
+/** @typedef {import('/pages-model.js').Page} Page */
+
 let app;
 let page;
 before(async () => {
@@ -35,8 +37,8 @@ test('open a PDF: every page gets a card and a rendered thumbnail', async () => 
   await page.locator('#grid li').nth(2).waitFor();
 
   await page.waitForFunction(() =>
-    Array.from(document.querySelectorAll('#grid canvas')).every((canvas) => {
-      const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    Array.from(/** @type {NodeListOf<HTMLCanvasElement>} */ (document.querySelectorAll('#grid canvas'))).every((canvas) => {
+      const { data } = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(0, 0, canvas.width, canvas.height);
       return data.some((value, i) => i % 4 === 0 && value < 100);
     }),
   );
@@ -91,7 +93,7 @@ test('a file that is not a PDF is refused without changing the document', async 
   const path = join(app.dir, 'not.pdf');
   (await import('node:fs')).writeFileSync(path, 'not a pdf');
   await page.setInputFiles('#pages-file', path);
-  await page.waitForFunction(() => document.getElementById('pages-status').textContent.includes('Cannot read not.pdf'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent.includes('Cannot read not.pdf'));
   assert.equal(await page.locator('#grid li').count(), 3);
 });
 
@@ -106,8 +108,8 @@ test('adding a second PDF keeps the first and draws its thumbnails', async () =>
   await page.waitForFunction(() => document.querySelectorAll('#grid li').length === 7);
   assert.equal(await page.locator('#pages-status').innerText(), '');
   await page.waitForFunction(() =>
-    Array.from(document.querySelectorAll('#grid canvas')).every((canvas) => {
-      const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    Array.from(/** @type {NodeListOf<HTMLCanvasElement>} */ (document.querySelectorAll('#grid canvas'))).every((canvas) => {
+      const { data } = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(0, 0, canvas.width, canvas.height);
       return data.some((value, i) => i % 4 === 0 && value < 100);
     }),
   );
@@ -116,9 +118,9 @@ test('adding a second PDF keeps the first and draws its thumbnails', async () =>
 test('thumbnails: the ones no page or undo can show again leave the cache', async () => {
   page = await app.openApp();
   const kept = await page.evaluate(async () => {
-    const { createThumbs } = await import('./page-thumbs.js');
+    const { createThumbs } = await import('/page-thumbs.js');
     const thumbs = createThumbs(() => null);
-    const shown = (rotation) => ({ id: 1, file: null, source: 0, blank: { width: 100, height: 100 }, rotation, angle: 0, flip: false, crop: null });
+    const shown = (rotation) => /** @type {Page} */ ({ id: 1, file: null, source: 0, blank: { width: 100, height: 100 }, rotation, angle: 0, flip: false, crop: null });
     const turns = [0, 90, 180, 270];
     for (const rotation of turns) thumbs.canvasOf(shown(rotation));
     const before = turns.map((rotation) => !!thumbs.canvasDrawn(shown(rotation)));
@@ -136,7 +138,7 @@ test('files view: the first page of each file is drawn through the thumbnail cac
   await page.locator('#grid li').nth(1).waitFor();
   await page.getByRole('radio', { name: 'Files' }).check();
   await page.waitForFunction(() => {
-    const canvas = document.querySelector('#file-list .file-thumb canvas');
+    const canvas = /** @type {HTMLCanvasElement | null} */ (document.querySelector('#file-list .file-thumb canvas'));
     return canvas && canvas.width !== 300 && canvas.width > 0;
   });
   await page.close();

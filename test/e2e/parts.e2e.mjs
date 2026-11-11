@@ -98,7 +98,7 @@ test('cut at the chapters: a file without an outline says so and keeps its cuts'
     await card(1).click();
     await page.keyboard.press('c');
     await page.locator('#cut-chapters').click();
-    await page.waitForFunction(() => document.querySelector('#pages-status').textContent.includes('no outline'));
+    await page.waitForFunction(() => /** @type {HTMLElement} */ (document.querySelector('#pages-status')).textContent.includes('no outline'));
     assert.deepEqual(await cutAfter(), [1]);
   } finally {
     await page.close();
@@ -134,8 +134,8 @@ test('cut under a size: no real part goes over it, the size announced is the rea
     const limit = 40_000;
     await page.locator('#split-mb').fill(String(limit / 1_000_000));
     await page.locator('#cut-size').click();
-    await page.waitForFunction(() => /parts, the largest is/.test(document.querySelector('#pages-status').textContent));
-    const announced = Number(/([\d.,]+) KB/.exec(await status().innerText())[1].replace(',', '.')) * 1024;
+    await page.waitForFunction(() => /parts, the largest is/.test(/** @type {HTMLElement} */ (document.querySelector('#pages-status')).textContent));
+    const announced = Number(/** @type {RegExpExecArray} */ (/([\d.,]+) KB/.exec(await status().innerText()))[1].replace(',', '.')) * 1024;
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#download-parts').click()]);
     const files = readZip(readFileSync(await download.path()));
     assert.ok(files.length >= 2, `${files.length} parts`);
@@ -156,17 +156,17 @@ test('cut under a size: a size too small, one that holds everything, and no size
   try {
     await page.locator('#split-mb').fill('0.001');
     await page.locator('#cut-size').click();
-    await page.waitForFunction(() => document.querySelector('#pages-status').textContent.includes('goes over the limit'));
+    await page.waitForFunction(() => /** @type {HTMLElement} */ (document.querySelector('#pages-status')).textContent.includes('goes over the limit'));
     assert.deepEqual(await cutAfter(), [1, 2]);
 
     await page.locator('#split-mb').fill('100');
     await page.locator('#cut-size').click();
-    await page.waitForFunction(() => document.querySelector('#pages-status').textContent.includes('No cut needed'));
+    await page.waitForFunction(() => /** @type {HTMLElement} */ (document.querySelector('#pages-status')).textContent.includes('No cut needed'));
     assert.deepEqual(await cutAfter(), []);
 
     await page.locator('#split-mb').fill('0');
     await page.locator('#cut-size').click();
-    await page.waitForFunction(() => document.querySelector('#pages-status').textContent.includes('Type a size'));
+    await page.waitForFunction(() => /** @type {HTMLElement} */ (document.querySelector('#pages-status')).textContent.includes('Type a size'));
   } finally {
     await page.close();
   }
@@ -189,7 +189,7 @@ test('the large view: double click or V, arrows and buttons, every kind of page,
     assert.equal(await page.locator('#grid [aria-pressed="true"]').count(), 0);
 
     await page.keyboard.press('ArrowRight');
-    await page.waitForFunction(() => document.querySelector('#preview-count').textContent === 'Page 3 of 3');
+    await page.waitForFunction(() => /** @type {HTMLElement} */ (document.querySelector('#preview-count')).textContent === 'Page 3 of 3');
     assert.equal(await page.locator('#preview-next').isDisabled(), true);
     assert.match(await page.locator('#preview-caption').innerText(), /hidden/i);
     await page.keyboard.press('ArrowRight');
@@ -203,7 +203,7 @@ test('the large view: double click or V, arrows and buttons, every kind of page,
     assert.equal(await count(), 'Page 2 of 3');
     // Closed and opened again at once: the close event of the first view comes after the second one opened.
     await page.evaluate(() => {
-      document.getElementById('preview-dialog').close();
+      /** @type {HTMLDialogElement} */ (document.getElementById('preview-dialog')).close();
       const first = /** @type {HTMLElement} */ (document.querySelector('#grid .card'));
       first.focus();
       first.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true }));

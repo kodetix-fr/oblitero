@@ -39,7 +39,7 @@ async function drawAndRead(tool, color, from, to, points) {
       const { openRender, renderPage } = await import('/render.js');
       const canvas = document.createElement('canvas');
       await renderPage(await openRender(new Uint8Array(data)), 0, 0, canvas, 2);
-      const context = canvas.getContext('2d');
+      const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
       return points.map(([fx, fy]) => [...context.getImageData(Math.round(fx * canvas.width), Math.round(fy * canvas.height), 1, 1).data.slice(0, 3)]);
     },
     { data: [...bytes], points },

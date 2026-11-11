@@ -31,7 +31,7 @@ after(async () => {
 test('a 500-page document opens, draws the pages in view, and every operation works on all of it', async () => {
   const started = Date.now();
   await page.locator('#grid li').nth(PAGES - 1).waitFor({ timeout: 60_000 });
-  await page.waitForFunction(() => Array.from(document.querySelectorAll('#grid canvas')).filter((canvas) => canvas.width !== 300).length >= 12, null, { timeout: 60_000 });
+  await page.waitForFunction(() => Array.from(/** @type {NodeListOf<HTMLCanvasElement>} */ (document.querySelectorAll('#grid canvas'))).filter((canvas) => canvas.width !== 300).length >= 12, null, { timeout: 60_000 });
   assert.ok(Date.now() - started < 20_000, `opening took ${Date.now() - started} ms`);
   assert.ok((await page.evaluate(() => document.getElementsByTagName('*').length)) < 20_000, 'too many nodes in the page');
 

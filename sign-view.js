@@ -2,10 +2,13 @@ import { inkBounds, whiteToTransparent } from './signature.js';
 import { askDialog, byId, context2d, query } from './dom.js';
 import { t } from './i18n.js';
 
+/** @typedef {{ png: Uint8Array, aspect: number }} Signature */
+
 const INK = '#12121c';
 const FONTS = '"Segoe Script", "Snell Roundhand", "Brush Script MT", "Lucida Handwriting", cursive';
 
 // The PNG of what is drawn on `canvas`, cropped to its ink; null when nothing is drawn.
+/** @param {HTMLCanvasElement} canvas @returns {Promise<Signature | null>} */
 async function trimmed(canvas) {
   const bounds = inkBounds(context2d(canvas).getImageData(0, 0, canvas.width, canvas.height));
   if (!bounds) return null;
@@ -22,13 +25,14 @@ async function trimmed(canvas) {
 
 export function initSign() {
   const dialog = byId('sign-dialog');
-  const pad = byId('sign-pad');
-  const typed = byId('sign-typed');
-  const photo = byId('sign-photo');
+  const pad = /** @type {HTMLCanvasElement} */ (byId('sign-pad'));
+  const typed = /** @type {HTMLCanvasElement} */ (byId('sign-typed'));
+  const photo = /** @type {HTMLCanvasElement} */ (byId('sign-photo'));
   const error = byId('sign-error');
   const modes = ['draw', 'type', 'image'];
+  /** @returns {'draw' | 'type' | 'image'} */
   const mode = () => query('input[name="sign-mode"]:checked').value;
-  const clear = (canvas) => context2d(canvas).clearRect(0, 0, canvas.width, canvas.height);
+  const clear = (/** @type {HTMLCanvasElement} */ canvas) => context2d(canvas).clearRect(0, 0, canvas.width, canvas.height);
 
   function showMode() {
     for (const id of modes) byId(`sign-${id}`).hidden = id !== mode();
@@ -51,6 +55,7 @@ export function initSign() {
     context.fillText(text, 20, typed.height / 2);
   }
 
+  /** @param {File | undefined} file */
   async function renderPhoto(file) {
     clear(photo);
     if (!file) return;
@@ -72,7 +77,7 @@ export function initSign() {
   // Drawing on the pad with the pointer.
   /** @type {{ x: number, y: number } | null} */
   let last = null;
-  const at = (event) => {
+  const at = (/** @type {PointerEvent} */ event) => {
     const box = pad.getBoundingClientRect();
     return { x: ((event.clientX - box.left) / box.width) * pad.width, y: ((event.clientY - box.top) / box.height) * pad.height };
   };
@@ -119,7 +124,7 @@ export function initSign() {
     byId('sign-file').value = '';
     query('input[name="sign-mode"][value="draw"]').checked = true;
     showMode();
-    return askDialog(dialog, 'sign-cancel', (finish, signal) => {
+    return /** @type {Promise<Signature | null>} */ (askDialog(dialog, 'sign-cancel', (finish, signal) => {
       byId('sign-use').addEventListener(
         'click',
         async () => {
@@ -133,7 +138,7 @@ export function initSign() {
         },
         { signal },
       );
-    });
+    }));
   }
 
   return { create };

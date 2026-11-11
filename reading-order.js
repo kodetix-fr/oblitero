@@ -5,6 +5,9 @@
 // `runs`: [{ text, x, y, width, height }] in the space of the displayed page, y growing downward, y the baseline.
 // shortcut: runs are taken as horizontal; vertical text and text that follows a curve are read in the order of their position, and a table whose columns hold long text is read column by column.
 
+/** @typedef {{ text: string, x: number, y: number, width: number, height: number }} TextRun */
+/** @typedef {{ y: number, runs: TextRun[] }} Row */
+
 const GUTTER = 1;
 const BAND = 0.9;
 const WIDE_BAND = 2.5;
@@ -14,15 +17,17 @@ const PARAGRAPH = 1.7;
 const COLUMN_LINES = 3;
 const COLUMN_WIDTH = 0.2;
 
-const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
-const left = (run) => run.x;
-const right = (run) => run.x + run.width;
-const top = (run) => run.y - run.height;
-const bottom = (run) => run.y;
+const median = (/** @type {number[]} */ values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const left = (/** @type {TextRun} */ run) => run.x;
+const right = (/** @type {TextRun} */ run) => run.x + run.width;
+const top = (/** @type {TextRun} */ run) => run.y - run.height;
+const bottom = (/** @type {TextRun} */ run) => run.y;
 
 // The places where the runs, projected on an axis, leave a gap of at least `minGap`: [{ before, after }].
+/** @param {TextRun[]} runs @param {(run: TextRun) => number} start @param {(run: TextRun) => number} end @param {number} minGap */
 function gaps(runs, start, end, minGap) {
   const sorted = [...runs].sort((a, b) => start(a) - start(b));
+  /** @type {Array<{ before: TextRun[], after: TextRun[] }>} */
   const found = [];
   let reach = end(sorted[0]);
   for (let i = 1; i < sorted.length; i++) {
@@ -33,7 +38,9 @@ function gaps(runs, start, end, minGap) {
 }
 
 // The runs that sit on the same baseline, top to bottom.
+/** @param {TextRun[]} runs @param {number} unit */
 function rowsOf(runs, unit) {
+  /** @type {Row[]} */
   const rows = [];
   for (const run of [...runs].sort((a, b) => a.y - b.y || a.x - b.x)) {
     const row = rows.at(-1);
@@ -44,12 +51,14 @@ function rowsOf(runs, unit) {
 }
 
 // A side of a column cut is a column of text when it has a few lines and is not a sliver.
+/** @param {TextRun[]} side @param {number} width @param {number} unit */
 function isColumn(side, width, unit) {
   return rowsOf(side, unit).length >= COLUMN_LINES && Math.max(...side.map(right)) - Math.min(...side.map(left)) >= COLUMN_WIDTH * width;
 }
 
 // The best band of rows, between a header or a table and the rest, where the text falls in two columns on either side of a
 // gutter that no run crosses: { above, left, right, below }, or null.
+/** @param {TextRun[]} runs @param {number} unit @param {number} width */
 function columnZone(runs, unit, width) {
   const rows = rowsOf(runs, unit);
   const candidates = [];
@@ -63,10 +72,10 @@ function columnZone(runs, unit, width) {
   }
   for (const cut of gaps(runs, left, right, GUTTER * unit)) candidates.push((Math.max(...cut.before.map(right)) + Math.min(...cut.after.map(left))) / 2);
   const half = (GUTTER * unit) / 2;
-  const rowTop = (row) => Math.min(...row.runs.map(top));
-  const rowBottom = (row) => Math.max(...row.runs.map(bottom));
-  const wideAfter = (i) => rowTop(rows[i + 1]) - rowBottom(rows[i]) >= WIDE_BAND * unit;
-  /** @type {{ score: number, above: any[], left: any[], right: any[], below: any[] } | null} */
+  const rowTop = (/** @type {Row} */ row) => Math.min(...row.runs.map(top));
+  const rowBottom = (/** @type {Row} */ row) => Math.max(...row.runs.map(bottom));
+  const wideAfter = (/** @type {number} */ i) => rowTop(rows[i + 1]) - rowBottom(rows[i]) >= WIDE_BAND * unit;
+  /** @type {{ score: number, above: TextRun[], left: TextRun[], right: TextRun[], below: TextRun[] } | null} */
   let best = null;
   for (const x of new Set(candidates.map((value) => Math.round(value / unit) * unit))) {
     const free = rows.map((row) => row.runs.every((run) => right(run) <= x - half || left(run) >= x + half));
@@ -100,6 +109,7 @@ function columnZone(runs, unit, width) {
   return best;
 }
 
+/** @param {TextRun[]} runs @param {number} unit @param {number} width @returns {TextRun[][]} */
 function blocks(runs, unit, width) {
   if (runs.length < 2) return [runs];
   const zone = columnZone(runs, unit, width);
@@ -113,7 +123,9 @@ function blocks(runs, unit, width) {
 }
 
 // The lines of a block of runs, top to bottom, each as { y, text }.
+/** @param {TextRun[]} runs @param {number} unit */
 function lines(runs, unit) {
+  /** @type {Row[]} */
   const rows = [];
   for (const run of [...runs].sort((a, b) => a.y - b.y || a.x - b.x)) {
     const row = rows.at(-1);
@@ -132,7 +144,7 @@ function lines(runs, unit) {
   });
 }
 
-/** @param {Array<{ text: string, x: number, y: number, width: number, height: number }>} runs */
+/** @param {TextRun[]} runs */
 export function readingText(runs) {
   const drawn = runs.filter((run) => run.text.trim());
   if (drawn.length === 0) return '';

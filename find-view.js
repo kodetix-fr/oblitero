@@ -2,7 +2,11 @@ import { PRESETS, findMatches } from './find.js';
 import { askDialog, byId, setI18n } from './dom.js';
 import { pagesOf, plural, t } from './i18n.js';
 
-const matches = (count) => plural(count, 'count.match.one', 'count.match.other');
+/** @typedef {import('./pages-model.js').Page} Page */
+/** @typedef {import('./pages-model.js').Rect} Rect */
+/** @typedef {{ start: number, end: number, box: Rect | null }} TextRun */
+
+const matches = (/** @type {number} */ count) => plural(count, 'count.match.one', 'count.match.other');
 
 export function initFind() {
   const dialog = byId('find-dialog');
@@ -20,15 +24,16 @@ export function initFind() {
     presets.append(wrapper);
   }
 
-  // `pages`: [{ page, number }] to search, `read(page)` gives { text, runs }. Resolves with a Map of page id to the rectangles
-  // to add, or null when the user cancels.
+  // `read(page)` gives the text of a page and its runs. Resolves with a Map of page id to the rectangles to add, or null when
+  // the user cancels.
+  /** @param {{ page: Page, number: number }[]} pages @param {(page: Page) => Promise<{ text: string, runs: TextRun[] }>} read */
   function open(pages, read) {
     results.replaceChildren();
     note.textContent = '';
     byId('find-count').textContent = '';
     apply.disabled = true;
     toggle.disabled = true;
-    /** @type {{ page: any, boxes: any[], box: HTMLInputElement }[]} */
+    /** @type {{ page: Page, boxes: Rect[], box: HTMLInputElement }[]} */
     let found = [];
     let searching = 0;
 
@@ -62,7 +67,7 @@ export function initFind() {
         const { text, runs } = content;
         if (!text.trim()) withoutText++;
         for (const match of findMatches(text, { presets: kinds, words })) {
-          const boxes = runs.filter((run) => run.box && run.start < match.end && run.end > match.start).map((run) => run.box);
+          const boxes = runs.filter((run) => run.box && run.start < match.end && run.end > match.start).map((run) => /** @type {Rect} */ (run.box));
           if (boxes.length === 0) continue;
           const item = document.createElement('li');
           const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
@@ -89,10 +94,10 @@ export function initFind() {
         .join(t('sentence-gap'));
     }
 
-    return askDialog(dialog, 'find-cancel', (finish, signal) => {
+    return /** @type {Promise<Map<number, Rect[]> | null>} */ (askDialog(dialog, 'find-cancel', (finish, signal) => {
       signal.addEventListener('abort', () => searching++);
       byId('find-run').addEventListener('click', search, { signal });
-      byId('find-words').addEventListener('keydown', (event) => event.key === 'Enter' && search(), { signal });
+      byId('find-words').addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => event.key === 'Enter' && search(), { signal });
       toggle.addEventListener(
         'click',
         () => {
@@ -105,13 +110,14 @@ export function initFind() {
       apply.addEventListener(
         'click',
         () => {
+          /** @type {Map<number, Rect[]>} */
           const result = new Map();
           for (const entry of checked()) result.set(entry.page.id, [...(result.get(entry.page.id) ?? []), ...entry.boxes]);
           finish(result);
         },
         { signal },
       );
-    });
+    }));
   }
 
   return { open };

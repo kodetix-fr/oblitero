@@ -1,11 +1,14 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, PDFStream, concatTransformationMatrix, drawObject, popGraphicsState, pushGraphicsState, setGraphicsState } from './vendor/pdf-lib.esm.min.js';
 
+/** @param {string} value */
 const name = (value) => PDFName.of(value);
 const HIDDEN = 0b10;
 const NO_VIEW = 0b100000;
-const numbers = (array) => array?.asArray().map((value) => value.asNumber());
+/** @param {PDFArray | undefined} array @returns {number[] | undefined} */
+const numbers = (array) => array?.asArray().map((/** @type {PDFNumber} */ value) => value.asNumber());
 
 // The appearance an annotation shows now: its normal appearance, or the one of its state (a check box).
+/** @param {PDFDict} annotation */
 function appearanceOf(annotation) {
   const normal = annotation.lookupMaybe(name('AP'), PDFDict)?.get(name('N'));
   const shown = annotation.context.lookup(normal);
@@ -16,6 +19,7 @@ function appearanceOf(annotation) {
 }
 
 // The matrix that puts an appearance on its rectangle: its box, turned by its own matrix, scaled and moved onto the rectangle.
+/** @param {number[]} rect @param {number[]} bbox @param {number[]} [matrix] */
 export function placement(rect, bbox, matrix = [1, 0, 0, 1, 0, 0]) {
   const [a, b, c, d, e, f] = matrix;
   const xs = [];
@@ -32,6 +36,7 @@ export function placement(rect, bbox, matrix = [1, 0, 0, 1, 0, 0]) {
 
 // Draws the fields and the comments of every page into its content, as they are shown, and removes them, so that nobody can
 // change them anymore. A link has nothing to draw and stays; a hidden annotation goes without being drawn.
+/** @param {import('./vendor/pdf-lib.esm.min.js').PDFDocument} document */
 export function flattenAnnotations(document) {
   for (const page of document.getPages()) {
     const annotations = page.node.Annots();

@@ -2,7 +2,13 @@ import { askDialog, byId } from './dom.js';
 import { failureText, t } from './i18n.js';
 import { checkText } from './stamps.js';
 
-const pagesText = (pages) => (pages.length === 1 ? t('page.n', { n: pages[0] + 1 }) : pages.length ? t('form.pages', { list: pages.map((page) => page + 1).join(', ') }) : '');
+/** @typedef {import('./forms.js').FormField} FormField */
+/** @typedef {Record<string, string | boolean>} FieldValues */
+/** @typedef {HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement} FieldInput */
+/** @typedef {{ node: HTMLElement, field: FormField, input: FieldInput, index: number }} FieldRow */
+
+const pagesText = (/** @type {number[]} */ pages) => (pages.length === 1 ? t('page.n', { n: pages[0] + 1 }) : pages.length ? t('form.pages', { list: pages.map((page) => page + 1).join(', ') }) : '');
+/** @template {keyof HTMLElementTagNameMap} K @param {K} tag @param {Partial<HTMLElementTagNameMap[K]>} [attributes] @returns {HTMLElementTagNameMap[K]} */
 const element = (tag, attributes = {}) => Object.assign(document.createElement(tag), attributes);
 
 // A dialog that lists the fields of the forms and lets the user fill them.
@@ -10,8 +16,10 @@ export function initForm() {
   const dialog = byId('form-dialog');
   const body = byId('form-fields');
   const error = byId('form-error');
+  /** @type {FieldRow[]} */
   let rows = [];
 
+  /** @param {FormField} field @param {string | boolean | undefined} value @param {string} id @param {HTMLDataListElement} datalist @returns {FieldInput} */
   function control(field, value, id, datalist) {
     if (field.type === 'checkbox') return element('input', { type: 'checkbox', checked: !!value, id });
     if (field.type === 'text') {
@@ -21,18 +29,19 @@ export function initForm() {
       return box;
     }
     if (field.type === 'dropdown' && field.editable) {
-      const box = element('input', { type: 'text', value, id, spellcheck: false });
+      const box = element('input', { type: 'text', value: /** @type {string} */ (value), id, spellcheck: false });
       box.setAttribute('list', `${id}-options`);
-      datalist.append(...field.options.map((option) => element('option', { value: option })));
+      datalist.append(...(/** @type {string[]} */ (field.options)).map((option) => element('option', { value: option })));
       datalist.id = `${id}-options`;
       return box;
     }
     const select = element('select', { id });
-    select.append(element('option', { value: '', textContent: t('form.none') }), ...field.options.map((option) => element('option', { value: option, textContent: option })));
-    select.value = value;
+    select.append(element('option', { value: '', textContent: t('form.none') }), ...(/** @type {string[]} */ (field.options)).map((option) => element('option', { value: option, textContent: option })));
+    select.value = /** @type {string} */ (value);
     return select;
   }
 
+  /** @param {FormField} field @param {string | boolean | undefined} value @param {string} id */
   function row(field, value, id) {
     if (field.type === 'unsupported') return { node: element('p', { className: 'form-note', textContent: t('form.unsupported', { name: field.label }) }) };
     const node = element('div', { className: 'form-row' });
@@ -47,10 +56,10 @@ export function initForm() {
     return { node, field, input };
   }
 
-  const valueOf = ({ field, input }) => (field.type === 'checkbox' ? input.checked : input.value);
+  const valueOf = (/** @type {{ field: FormField, input: FieldInput }} */ { field, input }) => (field.type === 'checkbox' ? /** @type {HTMLInputElement} */ (input).checked : input.value);
 
-  // `files`: [{ index, name, fields, values }]. Resolves with a Map of the file index to the value of each field the user
-  // can fill, or null when they cancel.
+  // Resolves with a Map of the file index to the value of each field the user can fill, or null when they cancel.
+  /** @param {{ index: number, name: string, fields: FormField[], values: FieldValues }[]} files */
   function edit(files) {
     error.textContent = '';
     rows = [];
@@ -67,14 +76,14 @@ export function initForm() {
         return section;
       }),
     );
-    return askDialog(dialog, 'form-cancel', (finish, signal) => {
+    return /** @type {Promise<Map<number, FieldValues> | null>} */ (askDialog(dialog, 'form-cancel', (finish, signal) => {
       byId('form-reset').addEventListener(
         'click',
         () => {
           error.textContent = '';
           for (const made of rows) {
-            if (made.field.type === 'checkbox') made.input.checked = !!made.field.value;
-            else made.input.value = made.field.value;
+            if (made.field.type === 'checkbox') /** @type {HTMLInputElement} */ (made.input).checked = !!made.field.value;
+            else made.input.value = /** @type {string} */ (made.field.value);
           }
         },
         { signal },
@@ -93,17 +102,18 @@ export function initForm() {
               return;
             }
           }
+          /** @type {Map<number, FieldValues>} */
           const result = new Map();
           for (const made of rows) {
             if (made.field.readOnly) continue;
             if (!result.has(made.index)) result.set(made.index, {});
-            result.get(made.index)[made.field.name] = valueOf(made);
+            /** @type {FieldValues} */ (result.get(made.index))[made.field.name] = valueOf(made);
           }
           finish(result);
         },
         { signal },
       );
-    });
+    }));
   }
 
   return { edit };

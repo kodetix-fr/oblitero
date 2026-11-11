@@ -1,12 +1,20 @@
 import { byId, icon, iconButton, sortable } from './dom.js';
 import { t } from './i18n.js';
 
+/** @typedef {{ id: number, name: string, detail: string, hidden: boolean, thumb: () => HTMLCanvasElement, tone: number | null }} FileRow */
+
 // The list of files: one row for each run of pages that come from the same file. `onMove(ids, targetId, after)` follows
 // the drag of a row; the buttons of a row call `onStep(id, step)`, `onToggle(id)`, `onOpen(id)` and `onRemove(id)`.
+/**
+ * @param {{ onMove: (ids: Set<number>, targetId: number, after: boolean) => void, onStep: (id: number, step: number) => void,
+ *   onToggle: (id: number) => void, onOpen: (id: number) => void, onRemove: (id: number) => void }} handlers
+ */
 export function initFiles({ onMove, onStep, onToggle, onOpen, onRemove }) {
   const list = byId('file-list');
+  /** @type {{ source: number | null, group: Set<number> }} */
   const drag = { source: null, group: new Set() };
 
+  /** @param {FileRow} run @param {number} index @param {number} count */
   function row(run, index, count) {
     const element = document.createElement('li');
     element.className = 'file';
@@ -33,6 +41,7 @@ export function initFiles({ onMove, onStep, onToggle, onOpen, onRemove }) {
     text.append(name, detail);
     const actions = document.createElement('span');
     actions.className = 'file-actions';
+    /** @param {string} name @param {string} tip @param {() => void} onClick @param {boolean} [disabled] */
     const button = (name, tip, onClick, disabled) => iconButton(name, `${run.name}: ${tip}`, onClick, disabled, tip);
     actions.append(
       button('pages', t('files.open'), () => onOpen(run.id)),
@@ -46,5 +55,5 @@ export function initFiles({ onMove, onStep, onToggle, onOpen, onRemove }) {
   }
 
   sortable(list, { entry: '.file', idOf: (element) => Number(element.dataset.id), axis: 'y', state: drag, onMove });
-  return { render: (runs) => list.replaceChildren(...runs.map((run, index) => row(run, index, runs.length))) };
+  return { render: (/** @type {FileRow[]} */ runs) => list.replaceChildren(...runs.map((run, index) => row(run, index, runs.length))) };
 }
