@@ -38,12 +38,12 @@ test('cleanNotice starts from nothing, and garbage falls back to that; "never" i
 });
 
 test('a first install has no news, an update from an older line has, a stored state is kept', () => {
-  assert.equal(hasNews(installed(fresh, '0.2.1', { reason: 'install' }), '0.2.1'), false);
-  assert.equal(hasNews(installed(fresh, '0.2.1', { reason: 'update', previousVersion: '0.1.4' }), '0.2.1'), true);
-  assert.equal(hasNews(installed(fresh, '0.2.1', { reason: 'update', previousVersion: '0.2.0' }), '0.2.1'), false);
-  assert.equal(installed({ ...fresh, seen: '0.1.0' }, '0.2.1', { reason: 'update', previousVersion: '0.1.9' }).seen, '0.1.0');
-  assert.equal(hasNews(fresh, '0.2.1'), false, 'no state at all: nothing to say');
-  assert.equal(hasNews(newsSeen({ ...fresh, seen: '0.1.0' }, '0.2.1'), '0.2.1'), false);
+  assert.equal(hasNews(installed(fresh, '0.3.1', { reason: 'install' }), '0.3.1'), false);
+  assert.equal(hasNews(installed(fresh, '0.3.1', { reason: 'update', previousVersion: '0.2.4' }), '0.3.1'), true);
+  assert.equal(hasNews(installed(fresh, '0.3.1', { reason: 'update', previousVersion: '0.3.0' }), '0.3.1'), false);
+  assert.equal(installed({ ...fresh, seen: '0.2.0' }, '0.3.1', { reason: 'update', previousVersion: '0.2.9' }).seen, '0.2.0');
+  assert.equal(hasNews(fresh, '0.3.1'), false, 'no state at all: nothing to say');
+  assert.equal(hasNews(newsSeen({ ...fresh, seen: '0.2.0' }, '0.3.1'), '0.3.1'), false);
 });
 
 test('the request comes after REVIEW_STEP downloads, once more if ignored, never after an answer', () => {

@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import { launchExtension, writePdf } from './support/browser.mjs';
 import { readZip } from './support/zip.mjs';
 
+/** @typedef {{ left: number, top: number, right: number, bottom: number }} Box */
+/** @typedef {Window & typeof globalThis & { inkOf: (canvas: HTMLCanvasElement) => Box | null }} InkWindow */
+
 let app;
 before(async () => {
   app = await launchExtension();
@@ -45,7 +48,7 @@ test('Bates numbers go on across the parts of the ZIP, and a stamp is drawn on t
   await page.locator('#mark-text').fill('RECEIVED');
   await page.locator('#stamp-apply').click();
   await page.locator('#stamp-dialog').waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.getElementById('selection-summary').textContent.includes('Bates'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('selection-summary')).textContent.includes('Bates'));
 
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#download-parts').click()]);
   const files = readZip(readFileSync(await download.path())).map(({ data }) => data);
@@ -69,8 +72,9 @@ test('the preview of the stamps puts them where the download does, on the paper 
 
   // The share of the page, from its top left corner, that holds the ink.
   await page.evaluate(() => {
-    window.inkOf = (canvas) => {
-      const { data, width, height } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    /** @type {InkWindow} */ (window).inkOf = (canvas) => {
+      const { data, width, height } = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(0, 0, canvas.width, canvas.height);
+      /** @type {Box | null} */
       let box = null;
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
@@ -83,10 +87,10 @@ test('the preview of the stamps puts them where the download does, on the paper 
     };
   });
   await page.waitForFunction(() => {
-    const canvas = document.querySelector('#stamp-canvas canvas');
-    return !!canvas && !!window.inkOf(canvas);
+    const canvas = /** @type {HTMLCanvasElement | null} */ (document.querySelector('#stamp-canvas canvas'));
+    return !!canvas && !!(/** @type {InkWindow} */ (window).inkOf(canvas));
   });
-  const shown = await page.evaluate(() => window.inkOf(document.querySelector('#stamp-canvas canvas')));
+  const shown = await page.evaluate(() => /** @type {InkWindow} */ (window).inkOf(/** @type {HTMLCanvasElement} */ (document.querySelector('#stamp-canvas canvas'))));
   await page.locator('#stamp-apply').click();
   await page.locator('#stamp-dialog').waitFor({ state: 'hidden' });
 
@@ -96,7 +100,7 @@ test('the preview of the stamps puts them where the download does, on the paper 
     const { openRender, renderPage } = await import('/render.js');
     const canvas = document.createElement('canvas');
     await renderPage(await openRender(new Uint8Array(data)), 0, 0, canvas, 1);
-    return window.inkOf(canvas);
+    return /** @type {InkWindow} */ (window).inkOf(canvas);
   }, bytes);
   for (const edge of ['left', 'top', 'right', 'bottom']) assert.ok(Math.abs(shown[edge] - saved[edge]) < 0.01, `${edge}: ${shown[edge]} in the preview, ${saved[edge]} in the download`);
   await page.close();

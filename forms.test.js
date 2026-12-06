@@ -102,7 +102,8 @@ test('fillForm refuses a text that is too long, and one the standard font cannot
 });
 
 test('changedValues keeps the values that differ from the file, for the fields it has', () => {
-  const fields = [{ name: 'nom', value: 'Existing' }, { name: 'ok', value: false }, { name: 'ville', value: '' }];
+  const base = { label: '', pages: [0], readOnly: false, type: 'text' };
+  const fields = [{ ...base, name: 'nom', value: 'Existing' }, { ...base, name: 'ok', value: false }, { ...base, name: 'ville', value: '' }];
   assert.deepEqual(changedValues(fields, { nom: 'Existing', ok: true, ville: '', autre: 'x' }), { ok: true });
   assert.deepEqual(changedValues(fields, {}), {});
   assert.deepEqual(changedValues(fields, { nom: '', ville: 'Lyon' }), { nom: '', ville: 'Lyon' });

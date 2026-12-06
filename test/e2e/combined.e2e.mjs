@@ -36,7 +36,7 @@ async function downloaded(trigger = () => page.locator('#download-all').click())
 function inspect(bytes, box = { x: 0, y: 0, w: 1, h: 1 }) {
   return page.evaluate(
     async ({ bytes, box }) => {
-      const { openRender } = await import('./render.js');
+      const { openRender } = await import('/render.js');
       const doc = await openRender(new Uint8Array(bytes));
       const out = [];
       for (let i = 1; i <= doc.numPages; i++) {
@@ -44,7 +44,7 @@ function inspect(bytes, box = { x: 0, y: 0, w: 1, h: 1 }) {
         const viewport = sheet.getViewport({ scale: 1 });
         const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height) });
         await sheet.render({ canvas, viewport }).promise;
-        const { data } = canvas.getContext('2d').getImageData(box.x * canvas.width, box.y * canvas.height, box.w * canvas.width, box.h * canvas.height);
+        const { data } = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(box.x * canvas.width, box.y * canvas.height, box.w * canvas.width, box.h * canvas.height);
         let ink = 0;
         for (let p = 0; p < data.length; p += 4) if (data[p + 3] > 0 && data[p] + data[p + 1] + data[p + 2] < 300) ink++;
         const text = (await sheet.getTextContent()).items.map((item) => item.str).join(' ');
@@ -68,7 +68,7 @@ async function drawRectangle(from, to) {
 async function signatureScan() {
   const data = await page.evaluate(() => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 200, height: 200 });
-    const context = canvas.getContext('2d');
+    const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
     context.fillStyle = '#fff';
     context.fillRect(0, 0, 200, 200);
     context.fillStyle = '#000';
@@ -86,7 +86,7 @@ const cornerAlpha = () =>
   page.locator('#place-layer .mark-draft img').evaluate(async (picture) => {
     await picture.decode();
     const canvas = Object.assign(document.createElement('canvas'), { width: picture.naturalWidth, height: picture.naturalHeight });
-    const context = canvas.getContext('2d');
+    const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
     context.drawImage(picture, 0, 0);
     return context.getImageData(0, 0, 1, 1).data[3];
   });
@@ -98,7 +98,7 @@ test('an imported scan is a signature on transparent paper, or on its paper, and
   await page.getByRole('radio', { name: 'Image' }).check();
   await page.locator('#sign-file').setInputFiles(scan);
   await page.locator('#sign-white').uncheck();
-  await page.waitForFunction(() => document.getElementById('sign-white').checked === false);
+  await page.waitForFunction(() => /** @type {HTMLInputElement} */ (document.getElementById('sign-white')).checked === false);
   await page.locator('#sign-use').click();
   await page.locator('#place-dialog').waitFor({ state: 'visible' });
   assert.equal(await cornerAlpha(), 255, 'the paper was asked to stay');
@@ -171,7 +171,7 @@ test('a redacted page keeps its signature and its text in the file and in the ex
   const ink = await page.evaluate(async (bytes) => {
     const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
     const canvas = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height });
-    const context = canvas.getContext('2d');
+    const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
     context.drawImage(bitmap, 0, 0);
     const { data } = context.getImageData(0, bitmap.height / 2, bitmap.width, bitmap.height / 2);
     let dark = 0;
@@ -267,7 +267,7 @@ test('the author and the subject typed by the user are written', async () => {
   await page.locator('#props-author').fill('A. Writer');
   await page.locator('#props-subject').fill('A subject');
   await page.locator('#props-apply').click();
-  await page.waitForFunction(() => document.getElementById('selection-summary').textContent.includes('properties'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('selection-summary')).textContent.includes('properties'));
   const written = await PDFDocument.load(await downloaded());
   assert.equal(written.getAuthor(), 'A. Writer');
   assert.equal(written.getSubject(), 'A subject');
@@ -310,7 +310,7 @@ test('an encrypted PDF whose password is not given is refused, and what is open 
   await page.setInputFiles('#pages-file', encrypted);
   await page.locator('#password-dialog').waitFor({ state: 'visible' });
   await page.locator('#password-cancel').click();
-  await page.waitForFunction(() => document.getElementById('pages-status').textContent.includes('locked.pdf'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent.includes('locked.pdf'));
   assert.match(await page.locator('#pages-status').innerText(), /locked\.pdf: not opened, no password given/);
   assert.ok(await page.locator('#pages-status').evaluate((status) => status.hasAttribute('data-warn')));
   assert.equal(await page.locator('#grid li').count(), 1);
@@ -350,7 +350,7 @@ test('a form: a field on two pages, a limit of length, a free choice, and a box 
   await row('agree').locator('input').uncheck();
   await page.locator('#form-apply').click();
   await page.locator('#form-dialog').waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => globalThis.document.getElementById('pages-status').textContent.startsWith('The form is filled'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (globalThis.document.getElementById('pages-status')).textContent.startsWith('The form is filled'));
 
   const result = await inspect(await downloaded(), { x: 35 / 500, y: 155 / 500, w: 30 / 500, h: 30 / 500 });
   assert.ok(result[0].text.includes('ABCDE') && result[1].text.includes('ABCDE'), 'on both pages');

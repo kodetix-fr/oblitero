@@ -6,7 +6,7 @@ export async function drawImages() {
   try {
     browser = await chromium.launch({ channel: 'chromium' });
   } catch (error) {
-    console.log(`images skipped (no Chromium for Playwright): ${String(error.message).split('\n')[0]}`);
+    console.log(`images skipped (no Chromium for Playwright): ${String(/** @type {Error} */ (error).message).split('\n')[0]}`);
     return null;
   }
   try {
@@ -30,6 +30,7 @@ async function draw() {
     };
   };
   const canvasOf = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
+  const contextOf = (/** @type {HTMLCanvasElement} */ canvas, /** @type {CanvasRenderingContext2DSettings} */ options = {}) => /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d', options));
   const base64 = (blob) =>
     new Promise((resolve) => {
       const reader = new FileReader();
@@ -52,7 +53,7 @@ async function draw() {
   const scene = (width, height, seed) => {
     const rnd = random(seed);
     const canvas = canvasOf(width, height);
-    const c = canvas.getContext('2d', { willReadFrequently: true });
+    const c = contextOf(canvas, { willReadFrequently: true });
     const sky = c.createLinearGradient(0, 0, 0, height * 0.65);
     sky.addColorStop(0, '#1f4e9c');
     sky.addColorStop(0.6, '#7fb2e5');
@@ -104,7 +105,7 @@ async function draw() {
     const rnd = random(seed);
     const [width, height] = [1654, 2339];
     const canvas = canvasOf(width, height);
-    const c = canvas.getContext('2d', { willReadFrequently: true });
+    const c = contextOf(canvas, { willReadFrequently: true });
     c.fillStyle = '#efece4';
     c.fillRect(0, 0, width, height);
     c.save();
@@ -132,7 +133,7 @@ async function draw() {
     const rnd = random(seed);
     const [width, height] = [900, 330];
     const canvas = canvasOf(width, height);
-    const c = canvas.getContext('2d', { willReadFrequently: true });
+    const c = contextOf(canvas, { willReadFrequently: true });
     if (paper) {
       c.fillStyle = '#ece9e2';
       c.fillRect(0, 0, width, height);
@@ -141,7 +142,7 @@ async function draw() {
     c.strokeStyle = '#14246b';
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    const stroke = (points, base) => {
+    const stroke = (/** @type {[number, number][]} */ points, /** @type {number} */ base) => {
       for (let i = 1; i < points.length; i++) {
         c.lineWidth = base * (0.6 + 0.8 * Math.abs(Math.sin(i * 0.55)));
         c.beginPath();
@@ -174,7 +175,7 @@ async function draw() {
 
   // A portrait picture stored on its side (the way a phone does), to be turned upright by the EXIF flag added by the caller.
   const upright = canvasOf(1500, 2000);
-  const u = upright.getContext('2d');
+  const u = contextOf(upright);
   u.drawImage(scene(1500, 2000, 8), 0, 0);
   u.fillStyle = 'rgba(255,255,255,.88)';
   u.fillRect(0, 0, 1500, 330);
@@ -183,13 +184,13 @@ async function draw() {
   u.textAlign = 'center';
   u.fillText('HAUT', 750, 250);
   const stored = canvasOf(2000, 1500);
-  const s = stored.getContext('2d');
+  const s = contextOf(stored);
   s.setTransform(0, -1, 1, 0, 0, 1500);
   s.drawImage(upright, 0, 0);
   out['photo-telephone-couchee.jpg'] = await encode(stored, 'image/jpeg', 0.9);
 
   const screen = canvasOf(1280, 800);
-  const sc = screen.getContext('2d');
+  const sc = contextOf(screen);
   sc.fillStyle = '#f4f6fa';
   sc.fillRect(0, 0, 1280, 800);
   sc.fillStyle = '#1f2a44';
@@ -225,7 +226,7 @@ async function draw() {
   out['capture-ecran.png'] = await encode(screen, 'image/png');
 
   const logo = canvasOf(600, 600);
-  const l = logo.getContext('2d');
+  const l = contextOf(logo);
   l.shadowColor = 'rgba(0,0,0,.35)';
   l.shadowBlur = 30;
   l.shadowOffsetY = 12;
@@ -246,7 +247,7 @@ async function draw() {
   const colors = ['#d9482b', '#2b8a3e', '#2563eb', '#a855c7', '#d99a1c'];
   for (let n = 1; n <= 5; n++) {
     const tile = canvasOf(n % 2 ? 800 : 600, n % 2 ? 600 : 800);
-    const t = tile.getContext('2d');
+    const t = contextOf(tile);
     t.fillStyle = colors[n - 1];
     t.fillRect(0, 0, tile.width, tile.height);
     t.fillStyle = '#ffffff';

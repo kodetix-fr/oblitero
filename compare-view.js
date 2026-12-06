@@ -4,6 +4,8 @@ import { clamp } from './math.js';
 import { t } from './i18n.js';
 import { closeRender, openRender, pageSize, renderPage } from './render.js';
 
+/** @typedef {import('./page-output.js').RenderDoc} RenderDoc */
+
 const COMPARE_WIDTH = 860;
 
 // A dialog that shows the same page of two PDFs, the first on the left of a line the pointer drags and the second on its right.
@@ -11,29 +13,30 @@ export function initCompare() {
   const dialog = byId('compare-dialog');
   const stage = byId('compare-stage');
   const handle = byId('compare-handle');
-  /** @type {Promise<[any, any]> | null} */
+  /** @type {Promise<[RenderDoc, RenderDoc]> | null} */
   let docs = null;
   let page = 0;
   let token = 0;
 
+  /** @param {number} percent */
   function setSplit(percent) {
     const split = clamp(percent, 0, 100);
     stage.style.setProperty('--split', `${split}%`);
     handle.setAttribute('aria-valuenow', String(Math.round(split)));
   }
-  const followPointer = (event) => {
+  const followPointer = (/** @type {PointerEvent} */ event) => {
     const box = stage.getBoundingClientRect();
     setSplit(((event.clientX - box.left) / box.width) * 100);
   };
-  stage.addEventListener('pointerdown', (event) => {
+  stage.addEventListener('pointerdown', (/** @type {PointerEvent} */ event) => {
     stage.setPointerCapture(event.pointerId);
     followPointer(event);
     handle.focus();
   });
-  stage.addEventListener('pointermove', (event) => stage.hasPointerCapture(event.pointerId) && followPointer(event));
-  handle.addEventListener('keydown', (event) => {
+  stage.addEventListener('pointermove', (/** @type {PointerEvent} */ event) => stage.hasPointerCapture(event.pointerId) && followPointer(event));
+  handle.addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => {
     const now = Number(handle.getAttribute('aria-valuenow'));
-    const target = { ArrowLeft: now - (event.shiftKey ? 20 : 5), ArrowRight: now + (event.shiftKey ? 20 : 5), Home: 0, End: 100 }[event.key];
+    const target = /** @type {Record<string, number | undefined>} */ ({ ArrowLeft: now - (event.shiftKey ? 20 : 5), ArrowRight: now + (event.shiftKey ? 20 : 5), Home: 0, End: 100 })[event.key];
     if (target === undefined) return;
     event.preventDefault();
     setSplit(target);
@@ -42,7 +45,7 @@ export function initCompare() {
   async function paint() {
     const mine = ++token;
     try {
-      const [before, after] = await /** @type {Promise<[any, any]>} */ (docs);
+      const [before, after] = await /** @type {Promise<[RenderDoc, RenderDoc]>} */ (docs);
       if (mine !== token) return;
       page = Math.min(page, before.numPages - 1);
       byId('compare-page').textContent = t('compare.page-of', { n: page + 1, total: before.numPages });
@@ -73,6 +76,7 @@ export function initCompare() {
   byId('compare-close').addEventListener('click', () => dialog.close());
 
   return {
+    /** @param {Uint8Array} beforeBytes @param {Uint8Array} afterBytes @param {string} caption */
     async open(beforeBytes, afterBytes, caption) {
       docs = Promise.all([openRender(beforeBytes), openRender(afterBytes)]);
       page = 0;

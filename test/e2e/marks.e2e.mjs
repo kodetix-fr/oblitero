@@ -35,7 +35,7 @@ async function downloaded(trigger) {
 function inspect(bytes, box) {
   return page.evaluate(
     async ({ bytes, box }) => {
-      const { openRender, renderPage } = await import('./render.js');
+      const { openRender, renderPage } = await import('/render.js');
       const doc = await openRender(new Uint8Array(bytes));
       const out = [];
       for (let i = 1; i <= doc.numPages; i++) {
@@ -45,7 +45,7 @@ function inspect(bytes, box) {
         await renderPage(doc, i - 1, 0, canvas, 1);
         const x = Math.round(box.x * canvas.width);
         const y = Math.round(box.y * canvas.height);
-        const { data } = canvas.getContext('2d').getImageData(x, y, Math.round(box.w * canvas.width), Math.round(box.h * canvas.height));
+        const { data } = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(x, y, Math.round(box.w * canvas.width), Math.round(box.h * canvas.height));
         let ink = 0;
         for (let p = 0; p < data.length; p += 4) if (data[p] + data[p + 1] + data[p + 2] < 300) ink++;
         out.push({ text, ink });
@@ -170,6 +170,48 @@ test('a text can be placed and sized with the keyboard alone, and Today writes t
   await page.close();
 });
 
+test('several texts are placed from one dialog, each where it was left, and one undo takes them all back', async () => {
+  await openDocument(2);
+  await page.locator('#add-text').click();
+  await page.locator('#place-dialog').waitFor({ state: 'visible' });
+  await page.locator('#place-text').fill('FIRST');
+  await page.locator('#place-again').click();
+  const kept = page.locator('#place-layer .mark-placed');
+  assert.equal(await kept.innerText(), 'FIRST');
+  assert.equal(await page.locator('#place-text').inputValue(), '');
+  await page.locator('#place-text').fill('SECOND');
+  assert.ok((await page.locator('#place-layer .mark-draft').boundingBox()).y > (await kept.boundingBox()).y, 'the next text starts below the one kept');
+  await page.locator('#place-again').click();
+  await page.locator('#place-text').fill('THIRD');
+  await page.locator('#place-go').click();
+  await page.locator('#place-dialog').waitFor({ state: 'hidden' });
+  await page.locator('#grid .mark-text').nth(2).waitFor();
+  assert.equal(await page.locator('#grid .mark-text').count(), 3);
+  const result = await inspect(await downloaded(() => page.locator('#download-all').click()), TOP_LEFT);
+  for (const word of ['FIRST', 'SECOND', 'THIRD']) assert.match(result[0].text, new RegExp(word));
+  assert.equal(result[1].text, '');
+  await page.locator('#undo').click();
+  await page.waitForFunction(() => document.querySelectorAll('#grid .mark-text').length === 0);
+
+  await page.locator('#add-text').click();
+  await page.locator('#place-dialog').waitFor({ state: 'visible' });
+  await page.locator('#place-text').fill('ONLY');
+  await page.locator('#place-again').click();
+  await page.locator('#place-go').click();
+  await page.locator('#place-dialog').waitFor({ state: 'hidden' });
+  await page.locator('#grid .mark-text').first().waitFor();
+  assert.equal(await page.locator('#grid .mark-text').count(), 1);
+
+  await page.locator('#add-text').click();
+  await page.locator('#place-dialog').waitFor({ state: 'visible' });
+  await page.locator('#place-text').fill('DROPPED');
+  await page.locator('#place-again').click();
+  await page.locator('#place-cancel').click();
+  await page.locator('#place-dialog').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#grid .mark-text').count(), 1);
+  await page.close();
+});
+
 test('a signature and a text stay on what they were put on when the page turns', async () => {
   const source = await PDFDocument.create();
   source.addPage([300, 600]);
@@ -190,7 +232,7 @@ test('a signature and a text stay on what they were put on when the page turns',
   await page.locator('#place-go').click();
   await page.locator('#place-dialog').waitFor({ state: 'hidden' });
 
-  const thumbnailDrawn = () => page.waitForFunction(() => document.querySelector('#grid canvas').style.getPropertyValue('--fit') !== '');
+  const thumbnailDrawn = () => page.waitForFunction(() => /** @type {HTMLCanvasElement} */ (document.querySelector('#grid canvas')).style.getPropertyValue('--fit') !== '');
   await thumbnailDrawn();
   const before = await page.locator('#grid .mark-img img').boundingBox();
   assert.ok(before.width > before.height);
@@ -224,7 +266,7 @@ test('everything set for a document is forgotten with it, and comes back with an
   await page.locator('#stamp-apply').click();
   await page.locator('#stamp-dialog').waitFor({ state: 'hidden' });
   const summary = page.locator('#selection-summary');
-  await page.waitForFunction(() => /properties/.test(document.getElementById('selection-summary').textContent));
+  await page.waitForFunction(() => /properties/.test(/** @type {HTMLElement} */ (document.getElementById('selection-summary')).textContent));
 
   await page.locator('#clear-all').click();
   await page.locator('#undo').click();
@@ -246,10 +288,10 @@ test('the buttons stay locked while a task runs, even when a page is clicked', a
   await openDocument(2);
   await page.locator('#hide-blank').click();
   await page.locator('#blank-dialog').waitFor({ state: 'visible' });
-  await page.evaluate(() => document.querySelector('#grid .card').click());
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('#grid .card')).click());
   assert.equal(await page.locator('#download-all').isDisabled(), true);
   await page.locator('#blank-cancel').click();
-  await page.waitForFunction(() => !document.getElementById('download-all').disabled);
+  await page.waitForFunction(() => !(/** @type {HTMLButtonElement} */ (document.getElementById('download-all')).disabled));
   await page.close();
 });
 

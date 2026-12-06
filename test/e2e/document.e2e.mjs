@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { PDFDocument } from '../../vendor/pdf-lib.esm.min.js';
 import { launchExtension, writePdf } from './support/browser.mjs';
 
+/** @typedef {import('/pages-model.js').Page} Page */
+/** @typedef {Window & typeof globalThis & { finding: ReturnType<ReturnType<typeof import('/find-view.js').initFind>['open']> }} FindWindow */
+
 let app;
 let page;
 before(async () => {
@@ -20,6 +23,7 @@ const card = (n) => page.getByRole('button', { name: new RegExp(`^Page ${n}(,|$)
 const pressed = () => page.locator('#grid [aria-pressed="true"]').count();
 let counter = 0;
 
+/** @param {number[]} sizes @param {{ text?: boolean | number[] }} [options] */
 async function openDocument(sizes, { text = true } = {}) {
   const path = await writePdf(app.dir, `doc-${counter++}.pdf`, sizes.map((size, i) => ({ size, text: text === true || (Array.isArray(text) && text.includes(i)) ? String(size) : '' })));
   page = await app.openApp();
@@ -166,7 +170,7 @@ test('Extract text says so for a page that has no text, as a scan does', async (
 
 test('the size slider resizes the thumbnails', async () => {
   await openDocument([100, 200]);
-  await page.waitForFunction(() => document.querySelector('#grid canvas').width > 0);
+  await page.waitForFunction(() => /** @type {HTMLCanvasElement} */ (document.querySelector('#grid canvas')).width > 0);
   const before = await page.locator('#grid .thumb canvas').first().boundingBox();
   await page.locator('#zoom').fill('240');
   const after = await page.locator('#grid .thumb canvas').first().boundingBox();
@@ -177,7 +181,7 @@ test('the size slider resizes the thumbnails', async () => {
 // Opens a downloaded PDF with PDF.js: the text of each page, and the ink found in the middle of the bottom edge as it is displayed.
 function inspect(bytes) {
   return page.evaluate(async (bytes) => {
-    const { openRender, renderPage } = await import('./render.js');
+    const { openRender, renderPage } = await import('/render.js');
     const doc = await openRender(new Uint8Array(bytes));
     const out = [];
     for (let i = 1; i <= doc.numPages; i++) {
@@ -185,7 +189,7 @@ function inspect(bytes) {
       const text = (await sheet.getTextContent()).items.map((item) => item.str).join(' ');
       const canvas = document.createElement('canvas');
       await renderPage(doc, i - 1, 0, canvas, 1);
-      const { data } = canvas.getContext('2d').getImageData(Math.floor(canvas.width / 2 - 35), canvas.height - 45, 70, 25);
+      const { data } = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(Math.floor(canvas.width / 2 - 35), canvas.height - 45, 70, 25);
       let ink = 0;
       for (let p = 0; p < data.length; p += 4) if (data[p] < 150) ink++;
       out.push({ text, ink });
@@ -212,7 +216,7 @@ test('page numbers and a watermark are drawn on what is downloaded, upright on a
   await page.locator('#watermark-text').fill('DRAFT');
   await page.locator('#stamp-apply').click();
   await page.locator('#stamp-dialog').waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => /numbered · watermark/.test(document.getElementById('selection-summary').textContent));
+  await page.waitForFunction(() => /numbered · watermark/.test(/** @type {HTMLElement} */ (document.getElementById('selection-summary')).textContent));
 
   const pages = await inspect(await downloaded(() => page.locator('#download-all').click()));
   assert.deepEqual(pages.map((p) => /\b(\d) \/ 3\b/.exec(p.text)?.[1]), ['1', '2', '3']);
@@ -225,7 +229,7 @@ test('page numbers and a watermark are drawn on what is downloaded, upright on a
   await page.locator('#watermark-on').uncheck();
   await page.locator('#stamp-apply').click();
   await page.locator('#stamp-dialog').waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => !/watermark/.test(document.getElementById('selection-summary').textContent));
+  await page.waitForFunction(() => !/watermark/.test(/** @type {HTMLElement} */ (document.getElementById('selection-summary')).textContent));
   const skipped = await inspect(await downloaded(() => page.locator('#download-all').click()));
   assert.deepEqual(skipped.map((p) => /\b(\d) \/ 3\b/.exec(p.text)?.[1]), [undefined, '2', '3']);
   assert.ok(!skipped.some((p) => p.text.includes('DRAFT')));
@@ -233,7 +237,7 @@ test('page numbers and a watermark are drawn on what is downloaded, upright on a
   await page.locator('#stamps').click();
   await page.locator('#stamp-dialog').waitFor({ state: 'visible' });
   await page.locator('#stamp-clear').click();
-  await page.waitForFunction(() => !/numbered|watermark/.test(document.getElementById('selection-summary').textContent));
+  await page.waitForFunction(() => !/numbered|watermark/.test(/** @type {HTMLElement} */ (document.getElementById('selection-summary')).textContent));
   await page.close();
 });
 
@@ -253,7 +257,7 @@ test('a header and a footer with the page number go on the pages of a range, and
   await page.locator('#stamp-range').fill('2-3');
   await page.locator('#stamp-apply').click();
   await page.locator('#stamp-dialog').waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => /header · footer/.test(document.getElementById('selection-summary').textContent));
+  await page.waitForFunction(() => /header · footer/.test(/** @type {HTMLElement} */ (document.getElementById('selection-summary')).textContent));
 
   const pages = await inspect(await downloaded(() => page.locator('#download-all').click()));
   assert.deepEqual(pages.map((p) => /HEAD (\d) of (\d)/.exec(p.text)?.slice(1).join('/')), [undefined, '2/4', '3/4', undefined]);
@@ -264,7 +268,7 @@ test('a header and a footer with the page number go on the pages of a range, and
   assert.equal(await page.locator('#header-text').inputValue(), 'HEAD {page} of {pages}');
   assert.equal(await page.locator('#stamp-range').inputValue(), '2-3');
   await page.locator('#stamp-clear').click();
-  await page.waitForFunction(() => !/header|footer/.test(document.getElementById('selection-summary').textContent));
+  await page.waitForFunction(() => !/header|footer/.test(/** @type {HTMLElement} */ (document.getElementById('selection-summary')).textContent));
   await page.close();
 });
 
@@ -274,7 +278,7 @@ async function redPicture(name) {
     const canvas = document.createElement('canvas');
     canvas.width = 200;
     canvas.height = 100;
-    const context = canvas.getContext('2d');
+    const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
     context.fillStyle = '#ff0000';
     context.fillRect(0, 0, 200, 100);
     return Array.from(new Uint8Array(await (await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))).arrayBuffer()));
@@ -287,11 +291,11 @@ async function redPicture(name) {
 // The pink of the first page of a PDF: the color at its center and at its corner, and how many pixels are tinted.
 async function tint(bytes) {
   return page.evaluate(async (bytes) => {
-    const { openRender, renderPage } = await import('./render.js');
+    const { openRender, renderPage } = await import('/render.js');
     const doc = await openRender(new Uint8Array(bytes));
     const canvas = document.createElement('canvas');
     await renderPage(doc, 0, 0, canvas, 1);
-    const context = canvas.getContext('2d');
+    const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
     const at = (x, y) => Array.from(context.getImageData(Math.floor(x), Math.floor(y), 1, 1).data.slice(0, 3));
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
     let tinted = 0;
@@ -310,13 +314,13 @@ test('an image watermark is where the settings say: centered at the width asked,
   await page.locator('#stamp-apply').click();
   assert.equal(await page.locator('#stamp-error').innerText(), 'Choose an image first.');
   await page.locator('#watermark-file').setInputFiles(await redPicture('red.png'));
-  await page.waitForFunction(() => document.getElementById('watermark-image-name').textContent === 'Image: red.png');
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('watermark-image-name')).textContent === 'Image: red.png');
   await page.locator('#watermark-angle').fill('0');
   await page.locator('#watermark-scale').fill('60');
   await page.locator('#watermark-opacity').fill('50');
   await page.locator('#stamp-apply').click();
   await page.locator('#stamp-dialog').waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => /watermark/.test(document.getElementById('selection-summary').textContent));
+  await page.waitForFunction(() => /watermark/.test(/** @type {HTMLElement} */ (document.getElementById('selection-summary')).textContent));
 
   const single = await tint(await downloaded(() => page.locator('#download-all').click()));
   assert.ok(single.center[0] > 240 && single.center[1] > 100 && single.center[1] < 170 && single.center[2] < 170, `the center is half red: ${single.center}`);
@@ -373,7 +377,7 @@ test('Find and redact covers what it finds on every page, keeps what the user sw
 
   const out = await downloaded(() => page.locator('#download-all').click());
   const checked = await page.evaluate(async (bytes) => {
-    const { openRender, renderPage } = await import('./render.js');
+    const { openRender, renderPage } = await import('/render.js');
     const doc = await openRender(new Uint8Array(bytes));
     const pages = [];
     for (let i = 1; i <= doc.numPages; i++) {
@@ -381,7 +385,7 @@ test('Find and redact covers what it finds on every page, keeps what the user sw
       const text = (await sheet.getTextContent()).items.map((item) => item.str).join(' ');
       const canvas = document.createElement('canvas');
       await renderPage(doc, i - 1, 0, canvas, 1);
-      const [r, g, b] = canvas.getContext('2d').getImageData(120, 44, 1, 1).data;
+      const [r, g, b] = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(120, 44, 1, 1).data;
       pages.push({ text, pixel: (r + g + b) / 3 });
     }
     return pages;
@@ -396,19 +400,19 @@ test('Find and redact covers what it finds on every page, keeps what the user sw
 test('Find goes on past a page it cannot read, and says which pages were not read', async () => {
   page = await app.openApp();
   await page.evaluate(async () => {
-    const { initFind } = await import('./find-view.js');
-    document.getElementById('find-presets').replaceChildren();
+    const { initFind } = await import('/find-view.js');
+    /** @type {HTMLElement} */ (document.getElementById('find-presets')).replaceChildren();
     const read = async ({ id }) => {
       if (id === 2) throw new Error('damaged');
       return { text: `write to person${id}@example.org`, runs: [{ start: 0, end: 30, box: { x: 0, y: 0, w: 1, h: 0.1 } }] };
     };
-    window.finding = initFind().open([1, 2, 3].map((id) => ({ page: { id }, number: id })), read);
+    /** @type {FindWindow} */ (window).finding = initFind().open([1, 2, 3].map((id) => ({ page: /** @type {Page} */ ({ id }), number: id })), read);
   });
   await page.locator('#find-dialog').waitFor({ state: 'visible' });
   await page.locator('#find-run').click();
   await page.locator('#find-results li').nth(1).waitFor();
   assert.deepEqual(await page.locator('#find-results .page').allInnerTexts(), ['Page 1', 'Page 3']);
-  await page.waitForFunction(() => /could not be read/.test(document.getElementById('find-note').textContent));
+  await page.waitForFunction(() => /could not be read/.test(/** @type {HTMLElement} */ (document.getElementById('find-note')).textContent));
   assert.match(await page.locator('#find-note').innerText(), /1 page could not be read \(2\): check them by eye\./);
   await page.locator('#find-cancel').click();
   await page.close();

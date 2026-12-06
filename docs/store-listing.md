@@ -15,6 +15,7 @@ Oblitero assemble, organise, caviarde et signe tes PDF, sans compte, sans serveu
 ORGANISER
 - Dépose ensemble des PDF et des photos : tout arrive sur un seul écran, par fichier ou par page.
 - Fais pivoter, déplace, duplique, masque des pages, ajoute une page blanche. Chaque geste s'annule, et tout se fait aussi au clavier.
+- Recharge l'onglet sans rien perdre : les fichiers, les modifications et l'historique d'annulation reviennent. La copie reste sur ton ordinateur, et Vider la supprime.
 - Coupe le document d'un clic, ou toutes les N pages, et récupère les parties dans un ZIP.
 - Masque les pages blanches d'un scan, avec un curseur qui montre ce qui serait retiré.
 - Inverse ou entrelace les pages (recto et verso d'un scan), rogne-les, tourne-les de n'importe quel angle ou en miroir.
@@ -25,7 +26,7 @@ CAVIARDER POUR DE VRAI
 - Le fichier produit est un nouveau document : le titre, l'auteur et les autres propriétés de la source ne suivent pas. Un rapport montre ce que chaque fichier transporte.
 
 SIGNER ET REMPLIR
-- Signe avec une signature dessinée, tapée ou importée, et ajoute un nom ou une date où tu veux. C'est l'image d'une signature, pas une signature numérique avec certificat.
+- Signe avec une signature dessinée, tapée ou importée, et ajoute un nom, une date ou plusieurs textes d'un coup où tu veux. C'est l'image d'une signature, pas une signature numérique avec certificat.
 - Remplis les formulaires : champs, cases, listes.
 - Ajoute des numéros de page, un en-tête, un pied de page et un filigrane, en texte ou en image, une numérotation Bates, un tampon ou un papier à en-tête.
 - Dessine des rectangles, des flèches et des surlignages sur une page.
@@ -54,6 +55,7 @@ Oblitero merges, organizes, redacts and signs your PDF files, with no account, n
 ORGANIZE
 - Drop PDF files and photos together: everything lands on one screen, by file or by page.
 - Rotate, move, duplicate and hide pages, add a blank page. Every action can be undone, and everything works from the keyboard too.
+- Reload the tab without losing anything: the files, the changes and the undo history come back. The copy stays on your computer, and Clear deletes it.
 - Cut the document with one click, every N pages, at the chapters, after blank pages or under a size, and get the parts in a ZIP.
 - Hide the blank pages of a scan, with a slider that shows what would go.
 - Reverse or interleave the pages (the fronts and backs of a scan), crop them, turn them by any angle or mirror them.
@@ -64,7 +66,7 @@ REDACT FOR REAL
 - The output is a new document: the title, author and other properties of the source do not follow. A report shows what each file carries.
 
 SIGN AND FILL
-- Sign with a drawn, typed or imported signature, and add a name or a date anywhere. It is a picture of a signature, not a digital signature with a certificate.
+- Sign with a drawn, typed or imported signature, and add a name, a date or several texts at once anywhere. It is a picture of a signature, not a digital signature with a certificate.
 - Fill in forms: fields, check boxes, lists.
 - Add page numbers, a header, a footer and a watermark, as text or as an image, Bates numbers, a stamp or a letterhead.
 - Draw rectangles, arrows and highlights on a page.
@@ -106,7 +108,8 @@ Tools, or Productivity like Obturo: pick it in the dashboard menu.
 The Chrome FAQ asks for a disclosure even when data is only processed locally. The files are not collected, but they are handled, and no box of the form describes a file the user opens. **Website content** is the closest ("text, images, sounds, videos or hyperlinks"): tick it.
 
 - Certifications: all of them, as no data is sold, transferred, used outside the single purpose, used for advertising or read by a human.
-- Policy URL: https://kodetix.fr/en/oblitero/confidentialite (rendered from `docs/PRIVACY.md`).
+- Policy URL: https://kodetix.fr/en/oblitero/confidentialite (rendered from `docs/PRIVACY.md`). Since 0.3.0 the work of a tab is kept in the IndexedDB of the extension until Clear or until the tab is closed: publish the updated policy before the package.
+- No answer of the form changes: the data stays on the computer of the user and is not collected.
 - Support: support@kodetix.fr.
 
 ## 7. Visuals

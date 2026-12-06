@@ -23,7 +23,7 @@ test('the extension asks for no permission', async () => {
 
 test('the toolbar icon opens the app in a tab', async () => {
   const opened = app.context.waitForEvent('page');
-  await app.worker.evaluate(() => chrome.action.onClicked.dispatch({ id: 1 }));
+  await app.worker.evaluate(() => /** @type {chrome.events.Event<(tab: chrome.tabs.Tab) => void> & { dispatch: (tab: { id: number }) => void }} */ (chrome.action.onClicked).dispatch({ id: 1 }));
   const page = await opened;
   await page.waitForURL(`chrome-extension://${app.id}/app.html`);
   await page.close();
@@ -108,6 +108,79 @@ test('files: Clear empties the screen and Undo brings the files back', async () 
   await page.locator('#undo').click();
   assert.equal(await page.locator('#grid li').count(), 2);
   await page.close();
+});
+
+test('files: a reload brings back the pages, their changes and Undo; Clear and a closed tab leave nothing behind', async () => {
+  const path = await writePdf(app.dir, 'reload.pdf', [{ size: 100 }, { size: 200 }]);
+  const page = await app.openApp();
+  /** @type {string[]} */
+  const asked = [];
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.type());
+    dialog.accept();
+  });
+  const kept = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const request = indexedDB.open('oblitero', 1);
+          request.onsuccess = () => {
+            const all = request.result.transaction('kv').objectStore('kv').getAll(IDBKeyRange.lowerBound([]));
+            all.onsuccess = () => resolve(all.result.map((value) => (value.pages ? { rotations: value.pages.map((entry) => entry.rotation), undo: value.past.length } : value.name)));
+          };
+        }),
+    );
+  const until = async (expected) => {
+    for (let tries = 0; JSON.stringify(await kept()) !== JSON.stringify(expected); tries++) {
+      if (tries === 100) assert.deepEqual(await kept(), expected);
+      await page.waitForTimeout(50);
+    }
+  };
+
+  await page.setInputFiles('#pages-file', path);
+  await page.locator('#grid li').nth(1).waitFor();
+  await page.getByRole('button', { name: /^Page 2$/ }).click();
+  await page.locator('#rotate-right').click();
+  await until(['reload.pdf', { rotations: [0, 90], undo: 2 }]);
+  await page.reload();
+  await page.locator('#grid li').nth(1).waitFor();
+  assert.match(await page.locator('#pages-name').innerText(), /reload\.pdf/);
+  await page.locator('#undo').click();
+  await until(['reload.pdf', { rotations: [0, 0], undo: 1 }]);
+  await page.locator('#redo').click();
+  await until(['reload.pdf', { rotations: [0, 90], undo: 2 }]);
+
+  const other = await app.openApp();
+  await other.locator('.state').waitFor();
+  assert.equal(await other.locator('#grid li').count(), 0);
+  await other.close();
+  assert.deepEqual(await kept(), ['reload.pdf', { rotations: [0, 90], undo: 2 }]);
+
+  await page.locator('#clear-all').click();
+  await until([]);
+  await page.locator('#undo').click();
+  await until(['reload.pdf', { rotations: [0, 90], undo: 2 }]);
+  assert.deepEqual(asked, []);
+  await page.close();
+
+  const later = await app.openApp();
+  await later.locator('.state').waitFor();
+  for (let tries = 0; ; tries++) {
+    const left = await later.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const request = indexedDB.open('oblitero', 1);
+          request.onsuccess = () => {
+            const keys = request.result.transaction('kv').objectStore('kv').getAllKeys(IDBKeyRange.lowerBound([]));
+            keys.onsuccess = () => resolve(keys.result.length);
+          };
+        }),
+    );
+    if (left === 0) break;
+    assert.notEqual(tries, 99);
+    await later.waitForTimeout(50);
+  }
+  await later.close();
 });
 
 test('files: the pages of two files taken apart stay two files, and the tags name them', async () => {

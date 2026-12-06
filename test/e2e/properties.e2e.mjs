@@ -63,7 +63,7 @@ test('the properties typed by the user are written, the dates can be left out, a
   await page.locator('#props-dates').uncheck();
   await page.locator('#props-strip').check();
   await page.locator('#props-apply').click();
-  await page.waitForFunction(() => document.getElementById('selection-summary').textContent.includes('properties'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('selection-summary')).textContent.includes('properties'));
 
   const written = await inspectPdf(await downloaded(() => page.locator('#download-all').click()));
   assert.equal(written.title, 'Clean title');
@@ -77,5 +77,5 @@ test('the properties typed by the user are written, the dates can be left out, a
   await page.locator('#props-dialog').waitFor({ state: 'visible' });
   await page.locator('#props-reset').click();
   await page.locator('#props-apply').click();
-  await page.waitForFunction(() => !document.getElementById('selection-summary').textContent.includes('properties'));
+  await page.waitForFunction(() => !/** @type {HTMLElement} */ (document.getElementById('selection-summary')).textContent.includes('properties'));
 });

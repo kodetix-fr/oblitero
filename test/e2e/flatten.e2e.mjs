@@ -44,7 +44,7 @@ async function difference(page, bytes, other) {
       const pixels = async (data) => {
         const canvas = document.createElement('canvas');
         await renderPage(await openRender(new Uint8Array(data)), 0, 0, canvas, 1);
-        return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        return /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(0, 0, canvas.width, canvas.height).data;
       };
       const [a, b] = await Promise.all([pixels(one), pixels(two)]);
       let differ = 0;

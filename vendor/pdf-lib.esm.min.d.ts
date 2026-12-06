@@ -23,3 +23,26 @@ export const PDFStream: any;
 export const drawObject: any;
 export const setGraphicsState: any;
 export const BlendMode: any;
+
+// The library is untyped here: one alias per type, so that a typed declaration replaces them without touching the code.
+export type PDFDocument = any;
+export type PDFArray = any;
+export type PDFCheckBox = any;
+export type PDFDict = any;
+export type PDFDropdown = any;
+export type PDFHexString = any;
+export type PDFName = any;
+export type PDFNumber = any;
+export type PDFOptionList = any;
+export type PDFRadioGroup = any;
+export type PDFRawStream = any;
+export type PDFString = any;
+export type PDFTextField = any;
+export type PDFRef = any;
+export type PDFStream = any;
+export type PDFPage = any;
+export type PDFFont = any;
+export type PDFImage = any;
+export type PDFField = any;
+export type PDFForm = any;
+export type PDFObject = any;

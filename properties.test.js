@@ -31,15 +31,19 @@ test('inspectPdf reports what a PDF carries besides its pages', async () => {
   assert.ok(report.created instanceof Date);
 });
 
+const refuseToBurn = async () => {
+  throw new Error('no page is redacted');
+};
+
 test('the output is a new document that carries none of the document level data, and only what the user writes', async () => {
   const source = await loaded();
-  const clean = await PDFDocument.load(await buildPdf([source], createPages(2), () => {}), { updateMetadata: false });
+  const clean = await PDFDocument.load(await buildPdf([source], createPages(2), refuseToBurn), { updateMetadata: false });
   assert.equal(clean.getTitle(), undefined);
   assert.equal(clean.getAuthor(), undefined);
   assert.deepEqual((await inspectPdf(await clean.save())).files, []);
 
   const written = await PDFDocument.load(
-    await buildPdf([source], createPages(2), () => {}, async (output) =>
+    await buildPdf([source], createPages(2), refuseToBurn, async (output) =>
       applyProperties(output, { ...DEFAULT_PROPERTIES, title: 'Clean title', keywords: ' one, two ,, ', dates: false, stripAnnotations: true }),
     ),
     { updateMetadata: false },
@@ -53,7 +57,7 @@ test('the output is a new document that carries none of the document level data,
 });
 
 test('the links and comments of a copied page stay in the output unless the user strips them', async () => {
-  const kept = await inspectPdf(await buildPdf([await loaded()], createPages(2), () => {}));
+  const kept = await inspectPdf(await buildPdf([await loaded()], createPages(2), refuseToBurn));
   assert.equal(kept.annotations.links, 1);
   assert.equal(kept.annotations.others, 1);
 });

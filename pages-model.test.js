@@ -212,18 +212,18 @@ test('cutToFit does not count the hidden pages, and cuts after a page that stays
 });
 
 test('a mark turns with its page, and four quarter turns bring it back', () => {
-  const picture = { kind: 'image', png: null, x: 0.1, y: 0.2, w: 0.3, h: 0.05, turn: 0 };
-  const text = { kind: 'text', text: 'A', x: 0.1, y: 0.2, size: 0.03, turn: 0 };
+  const picture = /** @type {import('./marks.js').ImageMark} */ ({ kind: 'image', png: new Uint8Array(), x: 0.1, y: 0.2, w: 0.3, h: 0.05, turn: 0 });
+  const text = /** @type {import('./marks.js').TextMark} */ ({ kind: 'text', text: 'A', x: 0.1, y: 0.2, size: 0.03, turn: 0 });
   assert.deepEqual(rotateMark(text, 90), { ...text, x: 0.8, y: 0.1, turn: 90 });
   assert.deepEqual(rotateMark(text, -90), { ...text, x: 0.2, y: 0.9, turn: 270 });
-  const [page] = rotatePages([{ id: 1, rotation: 0, redactions: [], marks: [picture, text] }], new Set([1]), 90);
+  const [page] = rotatePages([{ ...createPages(1)[0], id: 1, marks: [picture, text] }], new Set([1]), 90);
   assert.equal(page.rotation, 90);
   assert.deepEqual(page.marks.map((mark) => mark.turn), [90, 90]);
   let turned = [page];
   for (let i = 0; i < 3; i++) turned = rotatePages(turned, new Set([1]), 90);
   assert.equal(turned[0].marks[0].turn, 0);
   close(turned[0].marks[0], picture);
-  assert.ok(Math.abs(turned[0].marks[1].y - 0.2) < 1e-9);
+  assert.ok(Math.abs(/** @type {import('./marks.js').TextMark} */ (turned[0].marks[1]).y - 0.2) < 1e-9);
 });
 
 test('reverse turns the order of the selected pages around and leaves the others in place', () => {
@@ -252,8 +252,8 @@ test('a crop turns with its page and goes on the selected pages that are not bla
   assert.equal(setCrop(cropped, new Set([0]), null)[0].crop, null);
 });
 
-const textMark = { kind: 'text', text: 'A', x: 0.1, y: 0.1, size: 0.02, turn: 0 };
-const shape = { kind: 'shape', shape: 'rect', x1: 0, y1: 0, x2: 0.5, y2: 0.5, color: 'red', turn: 0 };
+const textMark = /** @type {import('./marks.js').TextMark} */ ({ kind: 'text', text: 'A', x: 0.1, y: 0.1, size: 0.02, turn: 0 });
+const shape = /** @type {import('./marks.js').ShapeMark} */ ({ kind: 'shape', shape: 'rect', x1: 0, y1: 0, x2: 0.5, y2: 0.5, color: 'red', turn: 0 });
 
 test('addMarks, setShapes and clearMarks change the pages they are asked to, and no other', () => {
   const pages = createPages(3);

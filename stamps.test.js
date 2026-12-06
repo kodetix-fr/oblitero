@@ -27,8 +27,9 @@ test('applyStamps draws on every page, rotated ones included, and checkText refu
   document.getPage(1).setRotation(degrees(90));
   const before = document.getPages().map((page) => page.node.Contents()?.toString() ?? '');
   await applyStamps(document, {
+    ...NO_STAMPS,
     numbers: { position: 'bottom-center', format: 'of', first: 1, size: 10, skipFirst: true },
-    watermark: { text: 'DRAFT', size: 40, opacity: 0.3, angle: 45 },
+    watermark: { kind: 'text', text: 'DRAFT', size: 40, opacity: 0.3, angle: 45, scale: 50, tile: false, image: null },
   });
   const after = await PDFDocument.load(await document.save());
   assert.equal(after.getPageCount(), 3);
@@ -37,7 +38,7 @@ test('applyStamps draws on every page, rotated ones included, and checkText refu
   await assert.rejects(checkText('日本語'), /cannot draw/);
   const none = await PDFDocument.create();
   none.addPage([100, 100]);
-  await applyStamps(none, { numbers: null, watermark: null });
+  await applyStamps(none, { ...NO_STAMPS, numbers: null, watermark: null });
   assert.equal(none.getPage(0).node.Contents(), undefined);
 });
 
@@ -194,14 +195,17 @@ test('previewIndex shows the first page the settings reach, and not the first pa
 });
 
 test('stampProblem names the first thing that stops the settings from being applied', () => {
+  const watermark = { kind: 'text', text: 'x', image: null, size: 72, opacity: 0.25, angle: 45, scale: 50, tile: false };
+  const band = { text: 'x', align: 'center', size: 10 };
+  const mark = { kind: 'text', text: 'x', image: null, size: 18, scale: 20, position: 'top-right' };
   assert.equal(stampProblem({ ...NO_STAMPS }, false), null);
-  assert.equal(stampProblem({ ...NO_STAMPS, watermark: { kind: 'text', text: '' } }, false), 'stamp.error.text');
-  assert.equal(stampProblem({ ...NO_STAMPS, watermark: { kind: 'image', image: null } }, false), 'sign.error-image');
-  assert.equal(stampProblem({ ...NO_STAMPS, header: { text: '' } }, false), 'stamp.error-header');
-  assert.equal(stampProblem({ ...NO_STAMPS, footer: { text: '' } }, false), 'stamp.error-footer');
+  assert.equal(stampProblem({ ...NO_STAMPS, watermark: { ...watermark, text: '' } }, false), 'stamp.error.text');
+  assert.equal(stampProblem({ ...NO_STAMPS, watermark: { ...watermark, kind: 'image' } }, false), 'sign.error-image');
+  assert.equal(stampProblem({ ...NO_STAMPS, header: { ...band, text: '' } }, false), 'stamp.error-header');
+  assert.equal(stampProblem({ ...NO_STAMPS, footer: { ...band, text: '' } }, false), 'stamp.error-footer');
   assert.equal(stampProblem({ ...NO_STAMPS }, true), 'stamp.error-letterhead');
-  assert.equal(stampProblem({ ...NO_STAMPS, stamp: { kind: 'text', text: '' } }, false), 'stamp.error-mark');
+  assert.equal(stampProblem({ ...NO_STAMPS, stamp: { ...mark, text: '' } }, false), 'stamp.error-mark');
   assert.equal(stampProblem({ ...NO_STAMPS, range: '2-' }, false), null);
   assert.equal(stampProblem({ ...NO_STAMPS, range: 'a-b' }, false), 'stamp.error-range');
-  assert.equal(stampProblem({ ...NO_STAMPS, header: { text: '' }, range: 'a-b' }, false), 'stamp.error-header');
+  assert.equal(stampProblem({ ...NO_STAMPS, header: { ...band, text: '' }, range: 'a-b' }, false), 'stamp.error-header');
 });

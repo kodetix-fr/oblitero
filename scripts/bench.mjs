@@ -38,7 +38,7 @@ try {
   writeFileSync(path, await document.save());
   console.log(`${PAGES} scanned pages, ${(statSync(path).size / 1048576).toFixed(0)} MB, built in ${Date.now() - t} ms`);
 
-  const heap = () => page.evaluate(() => Math.round(performance.memory.usedJSHeapSize / 1048576));
+  const heap = () => page.evaluate(() => Math.round(/** @type {Performance & { memory: { usedJSHeapSize: number } }} */ (performance).memory.usedJSHeapSize / 1048576));
   t = Date.now();
   await page.setInputFiles('#pages-file', path);
   await page.locator('#grid li').nth(PAGES - 1).waitFor({ timeout: 300000 });

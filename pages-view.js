@@ -13,6 +13,7 @@ import { buildZip } from './zip.js';
 import { closeRender, entryImage, entrySize, inkOf, openRender, outlineStarts, pageRuns, pageSize, paintEntry, renderPage, textOf } from './render.js';
 import { addMarks, addRedactions, blankPage, chapterPages, clearMarks, createPages, cutBefore, cutEvery, canAdjust, cutToFit, duplicate, flipVertical, insertEntries, interleavePages, parseRange, exportParts, keepCuts, movePages, moveRuns, partsOf, place, rangeIds, removePages, reversePages, rotatePages, runKey, runsOf, setAngle, setCrop, setRedactions, setShapes, showAll, stepRun, toggleCuts, toggleFlip, toggleHidden, visible } from './pages-model.js';
 import { createHistory } from './history.js';
+import { claimSession, dropClosedSessions, dropSession, markEmptied, readSession, wasEmptied, writeSession } from './session.js';
 import { failureText, pagesOf, plural, t } from './i18n.js';
 import { clamp } from './math.js';
 import { openRedactor } from './redact-view.js';
@@ -35,11 +36,23 @@ import { byId, copyCanvas, fillOptions, nearestEntry, setI18n, sortable } from '
 import { download } from './download.js';
 import { noteDownload } from './about-view.js';
 
+/** @typedef {import('./pages-model.js').Page} Page */
+/** @typedef {import('./pages-model.js').Run} Run */
+/** @typedef {import('./page-output.js').SourceFile} SourceFile */
+/** @typedef {import('./page-output.js').RenderDoc} RenderDoc */
+/** @typedef {import('./page-output.js').Photo} Photo */
+/** @typedef {import('./stamps.js').StampSettings} Stamps */
+/** @typedef {import('./properties.js').PropertiesSettings} Properties */
+/** @typedef {{ pages: Page[], cuts: Set<number>, stamps: Stamps, properties: Properties }} DocumentState */
+/** @typedef {string | (() => string)} Status */
+
 const A4 = { width: 595.28, height: 841.89 };
 // The smaller of the two meanings of a megabyte, so that a part fits under either.
 const MEGABYTE = 1_000_000;
 const NO_PASSWORD = new Error('no password');
+/** @param {string} name */
 const withoutExtension = (name) => name.replace(/\.[^.]+$/, '');
+/** @param {Blob} blob @param {string} filename */
 const save = (blob, filename) => download(blob, filename, noteDownload);
 
 export function initPages() {
@@ -117,7 +130,9 @@ export function initPages() {
     photoSize: sizeSelect,
     photoMargin: marginSelect,
   };
+  /** @typedef {keyof typeof controls} ControlKey */
 
+  /** @type {Stamps} */
   let stamps = { ...NO_STAMPS };
   let busy = false;
   let view = 'pages';
@@ -138,51 +153,80 @@ export function initPages() {
   const formDialog = initForm();
   const blankDialog = initBlank();
   let properties = { ...DEFAULT_PROPERTIES };
+  /** @type {SourceFile[]} */
   const documents = [];
   let nextId = 0;
+  /** @type {Page[]} */
   let pages = [];
+  /** @type {Set<number>} */
   let cuts = new Set();
+  /** @type {Set<number>} */
   let selected = new Set();
+  /** @type {number | null} */
   let anchor = null;
+  /** @type {number | null} */
   let focusId = null;
-  const history = createHistory();
+  let unsaved = false;
+  /** @type {string | null} */
+  let session = null;
+  // The bytes of each file as the session holds them: a file is written again only when its bytes change.
+  /** @type {Map<number, Uint8Array>} */
+  const stored = new Map();
+  let writes = Promise.resolve();
+  let lastWrite = 0;
+  const history = /** @type {ReturnType<typeof createHistory<DocumentState>>} */ (createHistory());
+  /** @type {{ source: number | null, group: Set<number> }} */
   const drag = { source: null, group: new Set() };
-  const thumbnails = createThumbs((file) => documents[file].doc);
+  const thumbnails = createThumbs((/** @type {number} */ file) => documents[file].doc);
+  /** @type {Map<number, HTMLElement>} */
   const items = new Map();
+  /** @type {Map<number, HTMLElement>} */
   const cards = new Map();
 
   // A status is a text or a function that writes it, so that it can be written again in another language.
+  /** @type {() => string} */
   let statusText = () => '';
   const showStatus = () => {
     const text = statusText();
     status.textContent = text;
     note.textContent = text;
   };
+  /** @param {Status} text @param {boolean} [warn] */
   const setStatus = (text, warn = false) => {
     statusText = typeof text === 'function' ? text : () => text;
     status.toggleAttribute('data-warn', warn);
     note.toggleAttribute('data-warn', warn);
     showStatus();
   };
+  /** @param {string} key @param {Record<string, string | number>} [vars] */
   const say = (key, vars) => setStatus(() => t(key, vars));
+  /** @param {Page} page */
   const docOf = (page) => (page.file === null ? null : documents[page.file].doc);
+  // The document of a page that is not blank is open as long as the page can be reached.
+  /** @param {Page} page */
+  const renderOf = (page) => /** @type {RenderDoc} */ (docOf(page));
+  /** @param {Page} page */
   const nameOf = (page) => (page.file === null ? t('page.blank') : documents[page.file].name);
   const used = () => documents.filter((_, file) => pages.some((page) => page.file === file));
+  /** @type {Set<number>} */
   let tagged = new Set();
   let toned = false;
+  /** @param {number} file */
   const toneOf = (file) => (210 + file * 137.5) % 360;
 
   // ---------- the grid ----------
 
+  /** @param {number} id */
   function setFocus(id) {
     if (focusId === id) return;
-    const previous = cards.get(focusId);
+    const previous = focusId === null ? undefined : cards.get(focusId);
     if (previous) previous.tabIndex = -1;
     focusId = id;
     const next = cards.get(id);
     if (next) next.tabIndex = 0;
   }
 
+  /** @param {Page} page @param {number} index @param {boolean} last @param {number | undefined} part @param {boolean} parted */
   function card(page, index, last, part, parted) {
     const { item, toggle } = pageCard(
       {
@@ -191,7 +235,7 @@ export function initPages() {
         name: nameOf(page),
         canvas: thumbnails.canvasOf(page),
         last,
-        part: parted ? part : null,
+        part: parted ? /** @type {number} */ (part) : null,
         fileTone: toned && page.file !== null ? toneOf(page.file) : null,
         tagged: tagged.has(page.id),
         focused: page.id === focusId,
@@ -199,7 +243,7 @@ export function initPages() {
         hasCut: cuts.has(page.id),
       },
       {
-        onChoose: (extend) => choose(page.id, extend),
+        onChoose: (/** @type {boolean} */ extend) => choose(page.id, extend),
         onOpen: () => openLarge(page.id),
         onFocus: () => setFocus(page.id),
         onCut: () => commit({ cuts: toggleCuts(pages, cuts, new Set([page.id])) }),
@@ -213,6 +257,7 @@ export function initPages() {
   const measure = () => new Map([...items].map(([id, element]) => [id, element.getBoundingClientRect()]));
 
   // The cards that moved glide from their old place to the new one.
+  /** @param {Map<number, DOMRect>} before */
   function flip(before) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     for (const [id, element] of items) {
@@ -225,12 +270,14 @@ export function initPages() {
     }
   }
 
+  /** @param {Map<number, DOMRect>} [before] */
   function render(before = new Map()) {
     const hadFocus = grid.contains(document.activeElement);
     if (!pages.some((page) => page.id === focusId)) focusId = pages[0]?.id ?? null;
     cards.clear();
     items.clear();
     const parts = partsOf(pages, cuts);
+    /** @type {Map<number, number>} */
     const partOf = new Map();
     parts.forEach((part, index) => part.forEach((page) => partOf.set(page.id, index)));
     const runs = runsOf(pages);
@@ -240,7 +287,7 @@ export function initPages() {
     if (view === 'files') renderFiles(runs);
     refresh();
     flip(before);
-    if (hadFocus) cards.get(focusId)?.focus();
+    if (hadFocus && focusId !== null) cards.get(focusId)?.focus();
   }
 
   function refresh() {
@@ -260,7 +307,7 @@ export function initPages() {
     controls.redo.disabled = !history.canRedo;
     controls.selectAll.disabled = empty;
     controls.selectNone.disabled = none;
-    for (const key of ['rotateLeft', 'rotateRight', 'earlier', 'later', 'hide']) controls[key].disabled = none;
+    for (const key of /** @type {ControlKey[]} */ (['rotateLeft', 'rotateRight', 'earlier', 'later', 'hide'])) controls[key].disabled = none;
     controls.downloadSelected.disabled = chosen.every((page) => page.hidden);
     controls.cut.disabled = none || pages.length < 2;
     controls.redact.disabled = chosen.length !== 1 || chosen[0].hidden || !!chosen[0].blank;
@@ -269,7 +316,7 @@ export function initPages() {
     controls.crop.disabled = !chosen.some((page) => !page.blank);
     controls.reverse.disabled = chosen.length < 2;
     const adjustable = chosen.filter(canAdjust);
-    for (const key of ['angle', 'flipH', 'flipV']) controls[key].disabled = adjustable.length === 0;
+    for (const key of /** @type {ControlKey[]} */ (['angle', 'flipH', 'flipV'])) controls[key].disabled = adjustable.length === 0;
     const angles = new Set(adjustable.map((page) => page.angle));
     if (document.activeElement !== controls.angle) controls.angle.value = angles.size === 1 ? String([...angles][0]) : '';
     controls.interleave.disabled = new Set(chosen.map((page) => page.file)).size < 2;
@@ -302,7 +349,7 @@ export function initPages() {
     controls.hide.title = t(allHidden ? 'hide.show-title' : 'app.hide.title');
     controls.showHidden.hidden = hidden === 0;
     showHiddenLabel.textContent = t('show-hidden', { n: hidden });
-    for (const key of ['cutEvery', 'cutChapters', 'cutBlank']) controls[key].disabled = pages.length < 2;
+    for (const key of /** @type {ControlKey[]} */ (['cutEvery', 'cutChapters', 'cutBlank'])) controls[key].disabled = pages.length < 2;
     controls.cutSize.disabled = shown < 2;
     controls.photoSize.disabled = false;
     controls.photoMargin.disabled = false;
@@ -328,7 +375,7 @@ export function initPages() {
       stamps.letterhead ? t('summary.letterhead') : '',
       stamps.bates ? t('summary.bates') : '',
       stamps.stamp ? t('summary.stamp') : '',
-      Object.entries(DEFAULT_PROPERTIES).every(([key, value]) => properties[key] === value) ? '' : t('summary.properties'),
+      Object.entries(DEFAULT_PROPERTIES).every(([key, value]) => /** @type {Record<string, string | boolean>} */ (properties)[key] === value) ? '' : t('summary.properties'),
       parts > 1 ? t('summary.parts', { n: parts }) : '',
     ]
       .filter(Boolean)
@@ -338,12 +385,14 @@ export function initPages() {
 
   // ---------- state: the pages, the cuts, the stamps and the properties go through commit, so that they can be undone ----------
 
+  /** @param {DocumentState} state */
   function apply(state) {
     const before = measure();
     pages = state.pages;
     cuts = keepCuts(pages, state.cuts);
     stamps = state.stamps;
     properties = state.properties;
+    unsaved = pages.length > 0;
     selected = new Set([...selected].filter((id) => pages.some((page) => page.id === id)));
     render(before);
   }
@@ -360,8 +409,75 @@ export function initPages() {
       closeRender(document.doc);
       Object.assign(document, { doc: null, bytes: null, original: null, photo: null, outline: null });
     });
+    persist();
   }
 
+  // What a reload needs: the files that can still be reached, the state and what Undo and Redo hold. An empty screen keeps nothing.
+  function persist() {
+    if (!session) return;
+    const id = session;
+    const turn = ++lastWrite;
+    /** @type {Promise<unknown>} */
+    let write;
+    markEmptied(pages.length === 0);
+    if (pages.length === 0) {
+      stored.clear();
+      write = writes.then(() => dropSession(id));
+    } else {
+      /** @type {Map<number, object | null>} */
+      const changed = new Map();
+      documents.forEach(({ name, bytes, count, fields, values, photo, original, repaired }, index) => {
+        if (bytes === (stored.get(index) ?? null)) return;
+        changed.set(index, bytes ? { name, bytes, count, fields, values, photo, original, repaired } : null);
+        if (bytes) stored.set(index, bytes);
+        else stored.delete(index);
+      });
+      const state = { ...current(), ...history.snapshot, nextId, applied, files: documents.length };
+      write = writes.then(() => writeSession(id, state, changed));
+    }
+    writes = write.then(
+      () => {
+        if (turn === lastWrite) unsaved = false;
+      },
+      () => {
+        session = null;
+      },
+    );
+  }
+
+  // Files added while the session was being read win over it.
+  async function restore() {
+    const id = claimSession(() => {
+      session = null;
+    });
+    const saved = wasEmptied() ? null : await readSession(id);
+    if (saved && documents.length === 0) {
+      await run('status.drawing', async () => {
+        try {
+          const files = await Promise.all([...saved.files].map(async ([index, file]) => /** @type {const} */ ([index, { ...file, doc: await openRender(file.bytes), outline: null }])));
+          for (let index = 0; index < saved.state.files; index++) documents[index] = { name: '', bytes: null, doc: null, count: 0, fields: [], values: {}, photo: null, original: null, outline: null, repaired: null };
+          for (const [index, file] of files) {
+            documents[index] = file;
+            stored.set(index, file.bytes);
+          }
+          nextId = saved.state.nextId;
+          applied = saved.state.applied;
+          sizeSelect.value = applied.size;
+          marginSelect.value = applied.margin;
+          history.restore(saved.state);
+          apply(saved.state);
+          unsaved = false;
+        } catch {
+          await dropSession(id);
+        }
+      });
+    }
+    session = id;
+    if (stored.size === 0) persist();
+    await dropClosedSessions(id);
+  }
+
+  /** @param {Partial<DocumentState>} next */
   function commit(next) {
     const state = { ...current(), ...next };
     if (state.pages === pages && state.cuts === cuts && state.stamps === stamps && state.properties === properties) return;
@@ -375,13 +491,16 @@ export function initPages() {
   function undo() {
     const state = history.undo(current());
     if (state) apply(state);
+    persist();
   }
 
   function redo() {
     const state = history.redo(current());
     if (state) apply(state);
+    persist();
   }
 
+  /** @param {number} id @param {boolean} extend */
   function choose(id, extend) {
     if (extend && anchor !== null) {
       for (const other of rangeIds(pages, anchor, id)) selected.add(other);
@@ -394,9 +513,11 @@ export function initPages() {
   }
 
   const photoLayout = () => ({ size: sizeSelect.value, margin: marginPoints(marginSelect.value) });
+  /** @param {Uint8Array} bytes */
   const isPdf = (bytes) => new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-');
 
   // A PDF is a file of its own; a photo becomes a file of one page, laid out as the Photos settings say.
+  /** @param {Uint8Array} bytes */
   async function opened(bytes) {
     const { count, fields } = await openInfo(bytes);
     const doc = await openRender(bytes);
@@ -410,9 +531,10 @@ export function initPages() {
 
   // A file the readers refuse: an encrypted one is opened with its password (none first, as many files only restrict their
   // permissions), and a damaged one is rewritten from the pages that can still be read.
+  /** @param {Uint8Array} bytes @param {string} name @param {Error} failure */
   async function recover(bytes, name, failure) {
     if (/encrypt/i.test(failure.message)) {
-      for (let password = '', wrong = false; password !== null; password = await askPassword(name, wrong), wrong = true) {
+      for (let password = /** @type {string | null} */ (''), wrong = false; password !== null; password = await askPassword(name, wrong), wrong = true) {
         try {
           return await opened(await decryptPdf(bytes, password));
         } catch (error) {
@@ -425,23 +547,30 @@ export function initPages() {
     return { ...(await opened(rebuilt)), repaired: { pages, declared } };
   }
 
+  /** @param {File} file */
   async function load(file) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (isPdf(bytes)) {
       const result = await opened(bytes).catch((failure) => recover(bytes, file.name, failure));
-      return { name: file.name, values: {}, ...result };
+      return { name: file.name, values: {}, photo: null, original: null, outline: null, ...result };
     }
     const photo = await readPhoto(file);
     const pdf = await imagesToPdf([photo], photoLayout());
-    return { name: file.name, bytes: pdf, doc: await openRender(pdf), count: 1, fields: [], values: {}, photo, repaired: null };
+    return { name: file.name, bytes: pdf, doc: await openRender(pdf), count: 1, fields: [], values: {}, photo, original: null, outline: null, repaired: null };
   }
 
   // The pages of PDF files and photos go into the document, before or after the page `targetId` (at the end without one).
+  /** @param {Iterable<File>} files @param {number | null} [targetId] @param {boolean} [after] */
   async function insert(files, targetId = null, after = true) {
+    /** @type {SourceFile[]} */
     const loaded = [];
+    /** @type {string[]} */
     const unreadable = [];
+    /** @type {string[]} */
     const locked = [];
+    /** @type {string[]} */
     const empty = [];
+    /** @type {(() => string)[]} */
     const repaired = [];
     for (const file of files) {
       try {
@@ -463,6 +592,7 @@ export function initPages() {
       }
     }
     // Nothing holds a loaded file until its pages are committed, so they all go in without an await in between.
+    /** @type {Page[]} */
     const added = [];
     for (const document of loaded) {
       documents.push(document);
@@ -480,6 +610,7 @@ export function initPages() {
   }
 
   // The document reads its pages from `bytes` from now on.
+  /** @param {SourceFile} document @param {Uint8Array} bytes */
   async function reopen(document, bytes) {
     const old = document.doc;
     document.bytes = bytes;
@@ -489,7 +620,8 @@ export function initPages() {
 
   // Photos are laid out again when the settings change; their redactions and marks would no longer fit the new page, so a history
   // that holds some is cleared.
-  const marked = (page) => documents[page.file]?.photo && (page.redactions.length || page.marks.length);
+  /** @param {Page} page */
+  const marked = (page) => page.file !== null && documents[page.file]?.photo && (page.redactions.length || page.marks.length);
   const layoutPhotos = () =>
     run('status.laying-out', async () => {
       const photos = documents.filter((document) => document.photo);
@@ -500,7 +632,7 @@ export function initPages() {
         return () => t('status.photos-locked');
       }
       applied = { size: sizeSelect.value, margin: marginSelect.value };
-      for (const document of photos) await reopen(document, await imagesToPdf([document.photo], photoLayout()));
+      for (const document of photos) await reopen(document, await imagesToPdf([/** @type {Photo} */ (document.photo)], photoLayout()));
       thumbnails.reset();
       const stale = history.states.some((state) => state.pages.some(marked));
       if (stale) history.clear();
@@ -528,19 +660,23 @@ export function initPages() {
   }
 
   // Files dropped on the grid go next to the page nearest to the pointer; elsewhere they go at the end.
+  /** @param {File[]} files @param {{ clientX: number, clientY: number }} event */
   function drop(files, event) {
     if (pages.length === 0 || view !== 'pages') return insert(files);
     const hit = nearestEntry(grid, 'li', (element) => Number(element.dataset.id), event, 'x');
     return insert(files, hit?.id ?? null, hit?.after ?? true);
   }
 
+  /** @param {number[]} positions */
   function selectPositions(positions) {
     selected = new Set(positions.map((position) => pages[position]?.id).filter((id) => id !== undefined));
     refresh();
   }
 
+  /** @param {{ cut?: boolean }} [options] */
   async function hideBlankPages({ cut = false } = {}) {
     await run('status.blank-looking', async () => {
+      /** @type {{ id: number, number: number, ink: number, thumb: HTMLCanvasElement }[]} */
       const items = [];
       for (const [index, page] of pages.entries()) {
         if (index % 8 === 0) {
@@ -554,7 +690,7 @@ export function initPages() {
           thumb.height = Math.round((72 * page.blank.height) / page.blank.width);
           items.push({ id: page.id, number: index + 1, ink: 0, thumb });
         } else {
-          items.push({ id: page.id, number: index + 1, ...(await inkOf(documents[page.file].doc, page.source)) });
+          items.push({ id: page.id, number: index + 1, ...(await inkOf(renderOf(page), /** @type {number} */ (page.source))) });
         }
       }
       if (items.length === 0) return () => t('status.no-blank');
@@ -571,6 +707,7 @@ export function initPages() {
     const extension = type === 'image/png' ? 'png' : 'jpg';
     await run('status.drawing', async () => {
       const chosen = selectedOrAll();
+      /** @type {{ name: string, blob: Blob }[]} */
       const files = [];
       for (const page of chosen) {
         say('status.drawing-at', { n: files.length + 1, total: chosen.length });
@@ -585,12 +722,13 @@ export function initPages() {
   async function extractText() {
     await run('status.reading-text', async () => {
       const chosen = selectedOrAll();
+      /** @type {string[]} */
       const parts = [];
       for (const page of chosen) {
         const number = pages.indexOf(page) + 1;
         let text = '';
         if (page.redactions.length) text = t('text.redacted');
-        else if (!page.blank) text = (await textOf(documents[page.file].doc, page.source)) || t('text.none');
+        else if (!page.blank) text = (await textOf(renderOf(page), /** @type {number} */ (page.source))) || t('text.none');
         parts.push(`${t('text.page', { n: number })}\n${text}`);
       }
       save(new Blob([`${parts.join('\n\n')}\n`], { type: 'text/plain;charset=utf-8' }), `${stem()}.txt`);
@@ -599,6 +737,7 @@ export function initPages() {
 
   // ---------- gestures: drag a page, lasso, keyboard ----------
 
+  /** @param {Set<number>} group */
   function dragGhost(group) {
     const ghost = document.createElement('div');
     ghost.className = 'drag-image';
@@ -645,11 +784,11 @@ export function initPages() {
   };
 
   // Arrows move the focus from page to page (Shift extends the selection), Space or Enter select the focused one.
-  grid.addEventListener('keydown', (event) => {
+  grid.addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => {
     if (event.altKey || event.metaKey || event.ctrlKey) return;
     const index = pages.findIndex((page) => page.id === focusId);
     const columns = columnCount();
-    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns }[event.key];
+    const step = /** @type {Record<string, number | undefined>} */ ({ ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns })[event.key];
     let next;
     if (step !== undefined) next = index + step;
     else if (event.key === 'Home') next = 0;
@@ -661,12 +800,13 @@ export function initPages() {
     const id = pages[next].id;
     if (event.shiftKey) {
       if (anchor === null) anchor = focusId;
-      for (const other of rangeIds(pages, anchor, id)) selected.add(other);
+      for (const other of rangeIds(pages, /** @type {number} */ (anchor), id)) selected.add(other);
       refresh();
     }
-    cards.get(id).focus();
+    cards.get(id)?.focus();
   });
 
+  /** @param {number} id */
   const openLarge = (id) =>
     previewer.openPages(
       {
@@ -682,7 +822,9 @@ export function initPages() {
     );
 
   const hideSelected = () => commit({ pages: toggleHidden(pages, selected) });
+  /** @param {number} delta */
   const rotateSelected = (delta) => commit({ pages: rotatePages(pages, selected, delta) });
+  /** @param {number} step */
   const moveSelected = (step) => commit({ pages: movePages(pages, selected, step) });
   const cutSelected = () => commit({ cuts: toggleCuts(pages, cuts, selected) });
 
@@ -691,6 +833,7 @@ export function initPages() {
     if (/** @type {Element} */ (event.target).closest('input, textarea, select')) return;
     const mod = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();
+    /** @param {() => void} handler */
     const act = (handler) => {
       event.preventDefault();
       handler();
@@ -710,15 +853,15 @@ export function initPages() {
     else if ((key === 'delete' || key === 'backspace') && selected.size) act(hideSelected);
     else if (key === 'h' && selected.size) act(hideSelected);
     else if (key === 'r' && selected.size) act(() => rotateSelected(event.shiftKey ? -90 : 90));
-    else if (key === 'v' && focusId !== null) act(() => openLarge(focusId));
-    else if (key === 'c' && pages.length > 1) act(() => commit({ cuts: toggleCuts(pages, cuts, selected.size ? selected : new Set([focusId])) }));
+    else if (key === 'v' && focusId !== null) act(() => openLarge(/** @type {number} */ (focusId)));
+    else if (key === 'c' && pages.length > 1) act(() => commit({ cuts: toggleCuts(pages, cuts, selected.size ? selected : new Set([/** @type {number} */ (focusId)])) }));
   });
 
   // ---------- toolbar ----------
 
   const stem = () => {
     const lead = pages.find((page) => page.file !== null && !page.hidden) ?? pages.find((page) => page.file !== null);
-    return withoutExtension(lead ? documents[lead.file].name : 'document');
+    return withoutExtension(lead ? nameOf(lead) : 'document');
   };
   const paper = () => (paperSize.value === 'as-is' ? null : { size: SIZES[paperSize.value], margin: marginPoints(paperMargin.value) });
   paperSize.addEventListener('change', () => {
@@ -733,6 +876,7 @@ export function initPages() {
   const output = createOutput(documents, () => ({ stamps, properties, compression, paper: paper(), protection: protection() }), say, protectPdf);
   const { build, squeeze, asPdf, savedText } = output;
 
+  /** @param {string} label @param {() => Promise<Status | void>} work */
   async function run(label, work) {
     if (busy) return;
     busy = true;
@@ -751,6 +895,7 @@ export function initPages() {
     }
   }
 
+  /** @param {(...args: Event[]) => Promise<void>} work @returns {(...args: Event[]) => Promise<void>} */
   const guarded = (work) => async (...args) => {
     try {
       await work(...args);
@@ -786,16 +931,22 @@ export function initPages() {
     exportDialog.close();
     exportImages();
   });
+  /** @param {import('./place-view.js').Draft} draft @param {string} noticeKey */
   async function putMark(draft, noticeKey) {
     const target = lastSelected() ?? visible(pages)[0];
     if (!target) return;
     const placed = await placeMark({ doc: docOf(target), entry: target, draft, number: pages.indexOf(target) + 1, selectedCount: selected.size });
     if (!placed) return;
-    const reach = placed.scope === 'all' ? new Set(visible(pages).map((page) => page.id)) : placed.scope === 'selection' ? new Set(selected) : new Set([target.id]);
-    const { mark } = placed;
-    const made = mark.kind === 'image' ? imageMark(mark.png, mark.x, mark.y, mark.w, mark.h) : textMark(mark.text.trim(), mark.x, mark.y, mark.size);
-    commit({ pages: addMarks(pages, reach, made) });
-    setStatus(() => t(noticeKey, { pages: pagesOf(reach.size) }));
+    const reached = new Set();
+    let marked = pages;
+    for (const { mark, scope } of placed) {
+      const reach = scope === 'all' ? new Set(visible(pages).map((page) => page.id)) : scope === 'selection' ? new Set(selected) : new Set([target.id]);
+      const made = mark.kind === 'image' ? imageMark(mark.png, mark.x, mark.y, mark.w, mark.h) : textMark(mark.text.trim(), mark.x, mark.y, mark.size);
+      marked = addMarks(marked, reach, made);
+      for (const id of reach) reached.add(id);
+    }
+    commit({ pages: marked });
+    setStatus(() => t(noticeKey, { pages: pagesOf(reached.size) }));
   }
   controls.draw.addEventListener('click', guarded(async () => {
     const target = lastSelected() ?? visible(pages)[0];
@@ -803,10 +954,11 @@ export function initPages() {
     if (shapes) commit({ pages: setShapes(pages, target.id, shapes) });
   }));
   controls.properties.addEventListener('click', guarded(async () => {
-    const result = await propertiesDialog.open(used().map((document) => ({ name: document.name, bytes: document.original ?? document.bytes })), properties);
+    const result = await propertiesDialog.open(used().map((document) => ({ name: document.name, bytes: /** @type {Uint8Array} */ (document.original ?? document.bytes) })), properties);
     if (result) commit({ properties: result });
   }));
   // The values go into a copy of the file with the fields flattened; the first bytes are kept, so the form can be filled again.
+  /** @param {Map<number, import('./form-view.js').FieldValues>} result */
   const applyForms = (result) =>
     run('status.filling', async () => {
       let changedAny = false;
@@ -815,13 +967,14 @@ export function initPages() {
         const changed = changedValues(document.fields, values);
         if (JSON.stringify(changed) === JSON.stringify(document.values)) continue;
         document.values = changed;
-        document.original ??= document.bytes;
-        await reopen(document, Object.keys(changed).length ? await fillForm(document.original, changed) : document.original);
+        const original = /** @type {Uint8Array} */ (document.original ??= document.bytes);
+        await reopen(document, Object.keys(changed).length ? await fillForm(original, changed) : original);
         changedAny = true;
       }
       if (changedAny) {
         thumbnails.reset();
         render();
+        persist();
       }
       return () => t('status.form-updated');
     });
@@ -843,13 +996,14 @@ export function initPages() {
   });
   controls.find.addEventListener('click', guarded(async () => {
     const candidates = visible(pages).filter((page) => !page.blank).map((page) => ({ page, number: pages.indexOf(page) + 1 }));
-    const added = await finder.open(candidates, (page) => pageRuns(documents[page.file].doc, page));
+    const added = await finder.open(candidates, (page) => pageRuns(renderOf(page), page));
     if (!added) return;
     const count = [...added.values()].reduce((sum, boxes) => sum + boxes.length, 0);
     commit({ pages: addRedactions(pages, added) });
     setStatus(() => t('status.found-added', { rectangles: plural(count, 'count.rectangle.one', 'count.rectangle.other'), pages: pagesOf(added.size) }));
   }));
   // The page the settings reach first, built the way the download is, so the preview cannot disagree with it.
+  /** @param {Stamps} settings */
   async function previewStamps(settings) {
     const shownPages = visible(pages);
     const index = previewIndex(settings, shownPages.length);
@@ -871,7 +1025,7 @@ export function initPages() {
   }));
   controls.selectOdd.addEventListener('click', () => selectPositions(pages.map((_, index) => index).filter((index) => index % 2 === 0)));
   controls.selectEven.addEventListener('click', () => selectPositions(pages.map((_, index) => index).filter((index) => index % 2 === 1)));
-  rangeInput.addEventListener('keydown', (event) => {
+  rangeInput.addEventListener('keydown', (/** @type {KeyboardEvent} */ event) => {
     if (event.key !== 'Enter') return;
     const positions = parseRange(rangeInput.value, pages.length);
     if (positions === null) say('status.bad-range');
@@ -906,6 +1060,7 @@ export function initPages() {
   controls.cut.addEventListener('click', cutSelected);
   controls.cutEvery.addEventListener('click', () => commit({ cuts: cutEvery(pages, Math.max(1, Math.floor(Number(splitSize.value)) || 1)) }));
   controls.cutChapters.addEventListener('click', guarded(async () => {
+    /** @type {Map<number, Set<number>>} */
     const outlines = new Map();
     for (const file of new Set(pages.map((page) => page.file))) {
       if (file !== null) outlines.set(file, await outlineStarts(documents[file].doc));
@@ -920,6 +1075,7 @@ export function initPages() {
     const limit = Number(splitMb.value) * MEGABYTE;
     if (!(limit > 0)) return say('status.bad-size');
     return run('status.sizing', async () => {
+      /** @type {Map<string, ReturnType<typeof import('./render.js').burnPage>>} */
       const burned = new Map();
       const { cuts: next, sizes } = await cutToFit(pages, limit, async (entries) => (await build(entries, burned)).length);
       if (next.size || cuts.size) commit({ cuts: next });
@@ -932,17 +1088,17 @@ export function initPages() {
   controls.redact.addEventListener('click', async () => {
     const [id] = selected;
     try {
-      const page = pages.find((entry) => entry.id === id);
-      const rectangles = await openRedactor(documents[page.file].doc, page);
+      const page = /** @type {Page} */ (pages.find((entry) => entry.id === id));
+      const rectangles = await openRedactor(renderOf(page), page);
       if (rectangles) commit({ pages: setRedactions(pages, id, rectangles) });
     } catch (error) {
       say('status.cannot-open-page', { message: failureText(error) });
     }
   });
   controls.crop.addEventListener('click', async () => {
-    const page = pages.find((entry) => selected.has(entry.id) && !entry.blank);
+    const page = /** @type {Page} */ (pages.find((entry) => selected.has(entry.id) && !entry.blank));
     try {
-      const result = await openRedactor(documents[page.file].doc, page, { crop: true });
+      const result = await openRedactor(renderOf(page), page, { crop: true });
       if (result) commit({ pages: setCrop(pages, selected, result.rect && { ...result.rect, remove: result.remove }) });
     } catch (error) {
       say('status.cannot-open-page', { message: failureText(error) });
@@ -960,6 +1116,7 @@ export function initPages() {
   controls.downloadAll.addEventListener('click', () =>
     run('status.preparing', async () => {
       save(await asPdf(visible(pages)), `${stem()}-edited.pdf`);
+      unsaved = false;
       return savedText();
     }),
   );
@@ -972,6 +1129,7 @@ export function initPages() {
   controls.downloadParts.addEventListener('click', () =>
     run('status.splitting', async () => {
       const parts = exportParts(pages, cuts);
+      /** @type {{ name: string, blob: Blob }[]} */
       const files = [];
       let offset = 0;
       for (const part of parts) {
@@ -980,6 +1138,7 @@ export function initPages() {
         offset += part.length;
       }
       save(await buildZip(files), `${stem()}-split.zip`);
+      unsaved = false;
       return savedText();
     }),
   );
@@ -996,6 +1155,7 @@ export function initPages() {
       });
       const report = new Blob([`${result.report.join('\n')}\n`], { type: 'text/plain' });
       save(await buildZip([...result.files, { name: t('batch.report-name'), blob: report }]), `${stem()}-each.zip`);
+      unsaved = false;
       return result.failed ? () => t('status.batch-failed', { n: result.failed, total: groups.length }) : savedText();
     }),
   );
@@ -1026,6 +1186,7 @@ export function initPages() {
 
   // ---------- files: one row for each run of pages that come from the same file ----------
 
+  /** @param {Run} run */
   const runInfo = (run) => {
     const hiddenCount = run.pages.filter((page) => page.hidden).length;
     return {
@@ -1037,6 +1198,7 @@ export function initPages() {
       tone: toned && run.file !== null ? toneOf(run.file) : null,
     };
   };
+  /** @param {number} key */
   const idsOf = (key) => new Set((runsOf(pages).find((run) => runKey(run) === key)?.pages ?? []).map((page) => page.id));
 
   const files = initFiles({
@@ -1052,9 +1214,11 @@ export function initPages() {
       cards.get(first)?.focus();
     },
   });
+  /** @param {Run[]} [runs] */
   function renderFiles(runs = runsOf(pages)) {
     files.render(runs.map(runInfo));
   }
+  /** @param {string} next */
   function setView(next) {
     view = next;
     panel.dataset.view = next;
@@ -1066,6 +1230,12 @@ export function initPages() {
   }
 
   refresh();
+  // Asks only for what a reload would not bring back: work the session could not hold, or has not written yet.
+  addEventListener('beforeunload', (event) => {
+    if (unsaved) event.preventDefault();
+  });
+  restore().catch(() => {});
+
   const retranslate = () => {
     render();
     showStatus();

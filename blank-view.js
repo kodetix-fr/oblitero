@@ -2,6 +2,8 @@ import { DEFAULT_POSITION, POSITIONS, blankIds, thresholdAt } from './blank.js';
 import { askDialog, byId, icon } from './dom.js';
 import { formatPercent, t } from './i18n.js';
 
+/** @typedef {{ id: number, number: number, ink: number, thumb: HTMLCanvasElement }} BlankItem */
+
 // A dialog that shows every page with the ink it holds, and dims the ones that a slider would hide.
 export function initBlank() {
   const dialog = byId('blank-dialog');
@@ -11,7 +13,8 @@ export function initBlank() {
   slider.min = '0';
   slider.max = String(POSITIONS);
 
-  // `items`: [{ id, number, ink, thumb }]. Resolves with the Set of the ids to hide, or null when the user cancels.
+  // Resolves with the Set of the ids to hide, or null when the user cancels.
+  /** @param {BlankItem[]} items */
   function choose(items) {
     const rows = items.map((item) => {
       const row = document.createElement('li');
@@ -24,6 +27,7 @@ export function initBlank() {
       return { item, row };
     });
     grid.replaceChildren(...rows.map(({ row }) => row));
+    /** @type {Set<number>} */
     let chosen = new Set();
 
     const show = () => {
@@ -37,11 +41,11 @@ export function initBlank() {
     slider.value = String(DEFAULT_POSITION);
     show();
 
-    return askDialog(dialog, 'blank-cancel', (finish, signal) => {
+    return /** @type {Promise<Set<number> | null>} */ (askDialog(dialog, 'blank-cancel', (finish, signal) => {
       signal.addEventListener('abort', () => grid.replaceChildren());
       slider.addEventListener('input', show, { signal });
       apply.addEventListener('click', () => finish(chosen), { signal });
-    });
+    }));
   }
 
   return { choose };

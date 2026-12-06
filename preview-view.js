@@ -6,6 +6,7 @@ import { closeRender, openRender, pageSize, renderPage } from './render.js';
 const PREVIEW_WIDTH = 860;
 const WHEEL_STEP = 80;
 export const WHEEL_PAUSE_MS = 200;
+/** @type {Record<string, number | undefined>} */
 const KEY_STEPS = { ArrowLeft: -1, ArrowRight: 1, PageUp: -1, PageDown: 1 };
 
 /** @typedef {{ count: number, start?: number, caption?: (page: number) => string, draw: (page: number, width: number) => Promise<HTMLElement>, close?: () => void }} PreviewSource */
@@ -36,6 +37,7 @@ export function initPreview() {
     }
   }
 
+  /** @param {number} step */
   function flip(step) {
     const next = clamp(page + step, 0, /** @type {PreviewSource} */ (source).count - 1);
     if (next === page) return;
@@ -54,7 +56,7 @@ export function initPreview() {
   });
 
   // A trackpad keeps sending wheel events after the swipe, so one page turn waits for a pause.
-  dialog.addEventListener('wheel', (event) => {
+  dialog.addEventListener('wheel', (/** @type {WheelEvent} */ event) => {
     event.preventDefault();
     if (event.timeStamp - flipped < WHEEL_PAUSE_MS) return;
     wheel += event.deltaY;
@@ -74,6 +76,7 @@ export function initPreview() {
   });
   byId('preview-close').addEventListener('click', () => dialog.close());
 
+  /** @param {PreviewSource} next @param {string} title */
   async function show(next, title) {
     source?.close?.();
     source = next;
@@ -86,6 +89,7 @@ export function initPreview() {
   }
 
   return {
+    /** @param {Uint8Array} bytes @param {string} title @param {string} caption */
     async openPdf(bytes, title, caption) {
       const doc = await openRender(bytes);
       byId('preview-caption').textContent = caption;

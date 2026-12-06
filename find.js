@@ -1,7 +1,8 @@
 export const PRESETS = ['email', 'phone', 'iban', 'card'];
 
-const digitsOf = (text) => text.replace(/\D/g, '');
+const digitsOf = (/** @type {string} */ text) => text.replace(/\D/g, '');
 
+/** @param {string} digits */
 export function luhnValid(digits) {
   let sum = 0;
   for (let i = 0; i < digits.length; i++) {
@@ -15,6 +16,7 @@ export function luhnValid(digits) {
   return digits.length > 0 && sum % 10 === 0;
 }
 
+/** @param {string} text */
 export function ibanValid(text) {
   const iban = text.replace(/\s/g, '').toUpperCase();
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) return false;
@@ -24,6 +26,7 @@ export function ibanValid(text) {
   return remainder === 1;
 }
 
+/** @type {Record<string, { pattern: RegExp, valid: (text: string) => boolean }>} */
 const FINDERS = {
   email: { pattern: /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi, valid: () => true },
   iban: { pattern: /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{3,4}){3,8}\b/g, valid: ibanValid },
@@ -32,13 +35,17 @@ const FINDERS = {
 };
 const ORDER = ['email', 'iban', 'card', 'phone'];
 
+/** @typedef {{ kind: string, start: number, end: number, text: string }} Match */
+
 // The places of `text` that the presets and the words recognize, in order, without overlap: when two kinds claim the same
 // characters, the one tried first keeps them (an IBAN is not also a phone number).
-export function findMatches(text, /** @type {{ presets?: string[], words?: string[] }} */ { presets = [], words = [] } = {}) {
+export function findMatches(/** @type {string} */ text, /** @type {{ presets?: string[], words?: string[] }} */ { presets = [], words = [] } = {}) {
+  /** @type {Match[]} */
   const found = [];
+  /** @type {Array<[number, number]>} */
   const taken = [];
-  const free = (start, end) => !taken.some(([from, to]) => start < to && end > from);
-  const keep = (kind, start, end) => {
+  const free = (/** @type {number} */ start, /** @type {number} */ end) => !taken.some(([from, to]) => start < to && end > from);
+  const keep = (/** @type {string} */ kind, /** @type {number} */ start, /** @type {number} */ end) => {
     if (!free(start, end)) return;
     taken.push([start, end]);
     found.push({ kind, start, end, text: text.slice(start, end) });
@@ -57,6 +64,7 @@ export function findMatches(text, /** @type {{ presets?: string[], words?: strin
 }
 
 // The product of two PDF matrices [a, b, c, d, e, f]: `first` applied after `second`, as PDF.js Util.transform does.
+/** @param {number[]} first @param {number[]} second */
 export function multiply(first, second) {
   return [
     first[0] * second[0] + first[2] * second[1],
@@ -71,6 +79,7 @@ export function multiply(first, second) {
 // The box of a text run, as a fraction of the displayed page: `matrix` puts the run in viewport pixels (baseline start at
 // e, f), `width` is its length in pixels, and the box covers the ascent and the descent, with `pad` pixels around.
 // A run that is turned gets the box that holds its four corners.
+/** @param {number[]} matrix @param {number} width @param {number} viewportWidth @param {number} viewportHeight @param {number} [pad] */
 export function runBox(matrix, width, viewportWidth, viewportHeight, pad = 2) {
   const size = Math.hypot(matrix[2], matrix[3]);
   if (!size || !width) return null;

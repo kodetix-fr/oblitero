@@ -5,8 +5,9 @@ import { NEWS_FOR, minorOf } from './about-pure.js';
 import { closeReviewAsk, markNewsSeen, newsPending, takeReviewAsk } from './about.js';
 
 const version = chrome.runtime.getManifest().version;
-const report = (error) => console.error('Oblitero:', error);
+const report = (/** @type {unknown} */ error) => console.error('Oblitero:', error);
 
+/** @param {boolean} on */
 function showDot(on) {
   byId('about-dot').hidden = !on;
   const button = byId('about-open');
@@ -14,7 +15,7 @@ function showDot(on) {
   else button.removeAttribute('aria-describedby');
 }
 
-const showAsk = (on) => {
+const showAsk = (/** @type {boolean} */ on) => {
   if (on) byId('ask').hidden = false;
 };
 

@@ -2,9 +2,13 @@ import { DEFAULT_PROPERTIES, inspectPdf } from './properties.js';
 import { askDialog, byId } from './dom.js';
 import { pagesOf, plural, t } from './i18n.js';
 
-const day = (date) => (date ? date.toISOString().slice(0, 10) : '');
+/** @typedef {import('./properties.js').PdfReport} PdfReport */
+/** @typedef {import('./properties.js').PropertiesSettings} PropertiesSettings */
+
+const day = (/** @type {Date | undefined} */ date) => (date ? date.toISOString().slice(0, 10) : '');
 
 // The lines of the report: a label, the value, and whether there is anything.
+/** @param {PdfReport} report @returns {[string, string | undefined][]} */
 function facts(report) {
   const { annotations: found } = report;
   const yes = t('props.yes');
@@ -30,6 +34,7 @@ export function initProperties() {
   const dialog = byId('props-dialog');
   const report = byId('props-report');
 
+  /** @param {{ name: string }} file @param {PdfReport | null} info */
   function card(file, info) {
     const element = document.createElement('div');
     element.className = 'report-card';
@@ -44,7 +49,7 @@ export function initProperties() {
     return element;
   }
 
-  const fill = (settings) => {
+  const fill = (/** @type {PropertiesSettings} */ settings) => {
     byId('props-title-input').value = settings.title;
     byId('props-author').value = settings.author;
     byId('props-subject').value = settings.subject;
@@ -54,6 +59,7 @@ export function initProperties() {
     byId('props-bookmarks').checked = settings.bookmarks;
     byId('props-flatten').checked = settings.flatten;
   };
+  /** @returns {PropertiesSettings} */
   const read = () => ({
     title: byId('props-title-input').value.trim(),
     author: byId('props-author').value.trim(),
@@ -65,7 +71,8 @@ export function initProperties() {
     bookmarks: byId('props-bookmarks').checked,
   });
 
-  // `files`: [{ name, bytes }]. Resolves with the properties to write, or null when the user cancels.
+  // Resolves with the properties to write, or null when the user cancels.
+  /** @param {{ name: string, bytes: Uint8Array }[]} files @param {PropertiesSettings} current */
   async function open(files, current) {
     fill(current);
     report.replaceChildren();
@@ -83,7 +90,7 @@ export function initProperties() {
     byId('props-summary').textContent = count ? t('props.found', { count }) : t('props.found-none');
     byId('props-summary').toggleAttribute('data-found', count > 0);
     byId('props-summary').removeAttribute('data-clean');
-    return askDialog(dialog, 'props-cancel', (finish, signal) => {
+    return /** @type {Promise<PropertiesSettings | null>} */ (askDialog(dialog, 'props-cancel', (finish, signal) => {
       byId('props-reset').addEventListener('click', () => fill(DEFAULT_PROPERTIES), { signal });
       byId('props-clean').addEventListener(
         'click',
@@ -98,7 +105,7 @@ export function initProperties() {
         { signal },
       );
       byId('props-apply').addEventListener('click', () => finish(read()), { signal });
-    });
+    }));
   }
 
   return { open };

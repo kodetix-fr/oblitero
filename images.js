@@ -1,16 +1,20 @@
 import { PDFDocument } from './vendor/pdf-lib.esm.min.js';
 
 export const PAGE_SIZES = ['fit', 'a4', 'letter'];
+/** @type {[string, number][]} */
 export const MARGINS = [
   ['none', 0],
   ['small', 18],
   ['large', 36],
 ];
 // The margin, in points, that the option `id` stands for.
+/** @param {string} id */
 export const marginPoints = (id) => /** @type {[string, number]} */ (MARGINS.find(([value]) => value === id))[1];
+/** @type {Record<string, [number, number]>} */
 export const SIZES = { a4: [595.28, 841.89], letter: [612, 792] };
 const PX_TO_PT = 0.75;
 
+/** @param {Uint8Array} bytes */
 export function kindOf(bytes) {
   if (bytes[0] === 0xff && bytes[1] === 0xd8) return 'jpg';
   if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'png';
@@ -18,6 +22,7 @@ export function kindOf(bytes) {
 }
 
 // The EXIF orientation of a JPEG (1 when there is none): a phone photo is often stored sideways with a flag.
+/** @param {Uint8Array} bytes */
 export function jpegOrientation(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let at = 2;
@@ -44,6 +49,7 @@ export function jpegOrientation(bytes) {
 }
 
 // Where an image of `width` by `height` pixels goes on its page: the page size in points and the rectangle of the picture.
+/** @param {string} size @param {number} margin @param {number} width @param {number} height */
 export function layout(size, margin, width, height) {
   const naturalWidth = width * PX_TO_PT;
   const naturalHeight = height * PX_TO_PT;
@@ -59,7 +65,8 @@ export function layout(size, margin, width, height) {
   return { page, x: (page[0] - drawn[0]) / 2, y: (page[1] - drawn[1]) / 2, width: drawn[0], height: drawn[1] };
 }
 
-// `items`: { bytes, kind } in order, each a JPEG or a PNG that needs no turning: readPhoto makes them so.
+// `items` come in order, each a JPEG or a PNG that needs no turning: readPhoto makes them so.
+/** @param {import('./page-output.js').Photo[]} items @param {{ size: string, margin: number }} options */
 export async function imagesToPdf(items, { size, margin }) {
   const document = await PDFDocument.create();
   document.setProducer('Oblitero');

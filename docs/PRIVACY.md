@@ -1,6 +1,6 @@
 # Oblitero - Privacy policy
 
-Last updated: 2026-11-09
+Last updated: 2026-12-06
 
 This policy is in English, then in French (below). Both say the same thing.
 
@@ -14,7 +14,7 @@ When you click its icon, Oblitero opens a page of its own. You give it PDF files
 
 ## Data handled
 
-- **The files you open** (PDF, JPEG, PNG, WebP), which may hold personal or confidential information, and what you add to them: redactions, signatures, text, form values, properties. They are read and changed inside the open tab, in memory. They are never written anywhere by Oblitero, and they are gone when you close or reload the tab, signatures included.
+- **The files you open** (PDF, JPEG, PNG, WebP), which may hold personal or confidential information, and what you add to them: redactions, signatures, text, form values, properties. They are read and changed inside the open tab. So that a reload does not lose your work, the tab keeps a copy of it in the extension's IndexedDB, on your computer: the files as they were opened (a password-protected PDF without its password, and what is under a redaction, which is only destroyed in the PDF you download), your changes, and what Undo holds. Clear deletes that copy at once. Closing the tab ends it: it is deleted the next time Oblitero opens. The password you set on a download is never kept. Nothing of it is ever sent.
 - **Your language**, only if you choose one in the picker: kept in the extension's `localStorage`, on your computer.
 - **About Oblitero itself**: the last version whose news you saw, and a count of the results you downloaded, so that a review is asked for at most twice. Kept in the extension's IndexedDB, on your computer; nothing about your files, and never sent.
 
@@ -54,7 +54,7 @@ Questions about this policy: support@kodetix.fr.
 
 # Oblitero - Politique de confidentialité
 
-Dernière mise à jour : 2026-11-09
+Dernière mise à jour : 2026-12-06
 
 ## Résumé
 
@@ -66,7 +66,7 @@ Quand tu cliques sur son icône, Oblitero ouvre une page qui lui est propre. Tu 
 
 ## Données traitées
 
-- **Les fichiers que tu ouvres** (PDF, JPEG, PNG, WebP), qui peuvent contenir des informations personnelles ou confidentielles, et ce que tu y ajoutes : caviardages, signatures, texte, valeurs de formulaire, propriétés. Ils sont lus et modifiés dans l'onglet ouvert, en mémoire. Oblitero ne les écrit nulle part, et ils disparaissent quand tu fermes ou recharges l'onglet, signatures comprises.
+- **Les fichiers que tu ouvres** (PDF, JPEG, PNG, WebP), qui peuvent contenir des informations personnelles ou confidentielles, et ce que tu y ajoutes : caviardages, signatures, texte, valeurs de formulaire, propriétés. Ils sont lus et modifiés dans l'onglet ouvert. Pour qu'un rechargement ne te fasse pas perdre ton travail, l'onglet en garde une copie dans l'IndexedDB de l'extension, sur ton ordinateur : les fichiers tels qu'ils ont été ouverts (un PDF protégé sans son mot de passe, et ce qui se trouve sous un caviardage, qui n'est détruit que dans le PDF téléchargé), tes modifications, et ce que retient Annuler. Vider supprime cette copie aussitôt. Fermer l'onglet y met fin : elle est supprimée à la prochaine ouverture d'Oblitero. Le mot de passe que tu poses sur un téléchargement n'est jamais gardé. Rien de tout cela n'est jamais envoyé.
 - **Ta langue**, seulement si tu en choisis une dans le sélecteur : gardée dans le `localStorage` de l'extension, sur ton ordinateur.
 - **Sur Oblitero lui-même** : la dernière version dont tu as vu les nouveautés, et le nombre de résultats téléchargés, pour qu'un avis ne soit demandé que deux fois au plus. Gardés dans l'IndexedDB de l'extension, sur ton ordinateur ; rien sur tes fichiers, et jamais envoyés.
 

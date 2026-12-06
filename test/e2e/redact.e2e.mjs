@@ -62,12 +62,12 @@ async function drawBox() {
 function inspect(bytes, points) {
   return page.evaluate(
     async ({ bytes, points }) => {
-      const { openRender, renderPage } = await import('./render.js');
+      const { openRender, renderPage } = await import('/render.js');
       const doc = await openRender(new Uint8Array(bytes));
       const text = async (index) => (await (await doc.getPage(index)).getTextContent()).items.map((item) => item.str).join(' ');
       const canvas = document.createElement('canvas');
       await renderPage(doc, 0, 0, canvas, 1);
-      const context = canvas.getContext('2d');
+      const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
       const luminance = points.map(([fx, fy]) => {
         const [r, g, b] = context.getImageData(Math.round(fx * canvas.width), Math.round(fy * canvas.height), 1, 1).data;
         return (r + g + b) / 3;
@@ -174,7 +174,7 @@ test('a file whose pages the two readers count differently is rebuilt from the p
   writeFileSync(path, await source.save({ useObjectStreams: false }));
   const tab = await app.openApp();
   await tab.setInputFiles('#pages-file', path);
-  await tab.waitForFunction(() => /typeless\.pdf/.test(document.getElementById('pages-status').textContent));
+  await tab.waitForFunction(() => /typeless\.pdf/.test(/** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent));
   assert.equal(await tab.locator('#grid li').count(), 2);
   assert.equal(await tab.locator('#pages-status').innerText(), 'typeless.pdf was damaged and has been repaired: 2 pages recovered out of 3 pages.');
   await tab.close();

@@ -182,6 +182,8 @@ export default {
   'place.scope-selection': 'The selected pages',
   'place.all-the-pages': 'All the pages',
   'place.place-cancel': 'Cancel',
+  'place.place-again.title': 'Keep this text where it is and write another one on this page. Place adds them all.',
+  'place.place-again': 'Add another',
   'place.place-go': 'Place',
   'compare.compare-title': 'Before and after compression',
   // 'Before' compression, with the file size after it
@@ -547,7 +549,7 @@ export default {
   'about.title': "About Oblitero",
   'about.version': "Version {v}",
   'about.news-title': "New in this version",
-  'about.news': "Draw on a page, open and protect PDFs with a password, repair a damaged file, crop, Bates numbers and stamps, a letterhead, one PDF per file, and reverse or interleave the pages.",
+  'about.news': "Put several texts on a page from one dialog, and a reload brings your work back: the files, the changes, and what Undo holds.",
   'about.new': "New",
   'about.note': "Oblitero is free, open source (MIT) and will stay so; nothing leaves your computer. A review helps other people find it and helps keep making tools of the same kind. If it is useful to you, you can also support it. The links open in a new tab.",
   'about.review': "Write a review",

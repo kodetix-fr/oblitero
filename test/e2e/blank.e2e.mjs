@@ -67,7 +67,7 @@ test('applying hides the pages shown dimmed, cancelling hides nothing, and the p
   await page.locator('#blank-threshold').fill('60');
   await page.locator('#blank-apply').click();
   await page.locator('#blank-dialog').waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.getElementById('pages-status').textContent === 'Hid 3 blank pages.');
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent === 'Hid 3 blank pages.');
   assert.deepEqual(await page.locator('#grid li[data-hidden] .label').allInnerTexts(), ['2', '4', '8']);
 
   await page.locator('#hide-blank').click();

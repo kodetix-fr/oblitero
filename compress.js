@@ -9,9 +9,11 @@ export const LEVELS = [
   ['strong', { maxSide: 1200, quality: 0.5 }],
 ];
 const MIN_GAIN = 0.9;
+/** @param {string} value */
 const name = (value) => PDFName.of(value);
 
 // The number of color components of a JPEG (1 gray, 3 color, 4 CMYK), read from its start-of-frame marker; 0 if unreadable.
+/** @param {Uint8Array} bytes */
 export function jpegComponents(bytes) {
   let at = 2;
   while (at + 9 < bytes.length && bytes[at] === 0xff) {
@@ -24,6 +26,7 @@ export function jpegComponents(bytes) {
 }
 
 // The images of the document that can be re-encoded: a single DCT filter, gray or color, no stencil, no color key, no Decode.
+/** @param {import('./vendor/pdf-lib.esm.min.js').PDFDocument} document */
 export function jpegImages(document) {
   const found = [];
   for (const [ref, stream] of document.context.enumerateIndirectObjects()) {
@@ -46,7 +49,7 @@ export function jpegImages(document) {
  */
 export async function compressPdf(bytes, level, encode, progress = () => {}) {
   const document = await PDFDocument.load(bytes, { updateMetadata: false });
-  const settings = /** @type {{ maxSide: number, quality: number } | null} */ (/** @type {any[]} */ (LEVELS.find(([id]) => id === level))[1]);
+  const settings = /** @type {[string, { maxSide: number, quality: number } | null]} */ (LEVELS.find(([id]) => id === level))[1];
   if (settings) {
     const images = jpegImages(document);
     for (const [index, image] of images.entries()) {
@@ -65,6 +68,7 @@ export async function compressPdf(bytes, level, encode, progress = () => {}) {
   return document.save({ useObjectStreams: true });
 }
 
+/** @param {number} bytes */
 export function formatSize(bytes) {
   if (bytes < 1024) return t('size.b', { n: bytes });
   if (bytes < 1024 * 1024) return t('size.kb', { n: formatFixed(bytes / 1024, bytes < 10240 ? 1 : 0) });

@@ -115,7 +115,7 @@ try {
   // The small tile and the marquee share Obturo's design: dark ground, logo, name and three verbs; the marquee is the tile at twice the scale.
   const logo = `data:image/svg+xml;base64,${readFileSync(join(REPO, 'docs', 'logo.svg')).toString('base64')}`;
   const tile = await app.context.newPage();
-  for (const [name, w, h, k] of [['tile-440x280', 440, 280, 1], ['marquee-1400x560', 1400, 560, 2]]) {
+  for (const [name, w, h, k] of /** @type {[string, number, number, number][]} */ ([['tile-440x280', 440, 280, 1], ['marquee-1400x560', 1400, 560, 2]])) {
     await tile.setViewportSize({ width: w, height: h });
     await tile.setContent(`<!doctype html><meta charset="utf-8"><style>
       html,body{margin:0;width:${w}px;height:${h}px;background:#0d1117;overflow:hidden}

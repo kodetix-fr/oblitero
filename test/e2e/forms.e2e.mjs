@@ -59,7 +59,7 @@ async function downloaded() {
 async function inspect(bytes) {
   const fields = (await PDFDocument.load(bytes)).getForm().getFields().length;
   const pages = await page.evaluate(async (bytes) => {
-    const { openRender } = await import('./render.js');
+    const { openRender } = await import('/render.js');
     const doc = await openRender(new Uint8Array(bytes));
     const out = [];
     for (let i = 1; i <= doc.numPages; i++) out.push((await (await doc.getPage(i)).getTextContent()).items.map((item) => item.str).join(' '));
@@ -90,7 +90,7 @@ test('a character the standard font cannot draw is refused, and the dialog stays
   await page.locator('#fill-form').click();
   await row('Nom et prénom').locator('input').fill('日本語');
   await page.locator('#form-apply').click();
-  await page.waitForFunction(() => document.getElementById('form-error').textContent.includes('Nom et prénom'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('form-error')).textContent.includes('Nom et prénom'));
   assert.equal(await page.locator('#form-dialog').isVisible(), true);
   await page.locator('#form-cancel').click();
   await page.locator('#form-dialog').waitFor({ state: 'hidden' });
@@ -106,7 +106,7 @@ test('every kind of field is filled, shown on the thumbnails, written on the pag
   await row('langue').locator('select').selectOption('English');
   await page.locator('#form-apply').click();
   await page.locator('#form-dialog').waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.getElementById('pages-status').textContent.startsWith('The form is filled'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent.startsWith('The form is filled'));
 
   const { fields, pages } = await inspect(await downloaded());
   assert.equal(fields, 0);
@@ -117,8 +117,8 @@ test('every kind of field is filled, shown on the thumbnails, written on the pag
 
   const ink = async (index) =>
     page.evaluate(async ({ index }) => {
-      const canvas = document.querySelectorAll('#grid canvas')[index];
-      const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      const canvas = /** @type {HTMLCanvasElement} */ (document.querySelectorAll('#grid canvas')[index]);
+      const { data } = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')).getImageData(0, 0, canvas.width, canvas.height);
       let dark = 0;
       for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 300) dark++;
       return dark;
@@ -138,7 +138,7 @@ test('the dialog shows the values again, Reset goes back to the file, and an emp
   assert.equal(await row('civilite').locator('select').inputValue(), '');
   await page.locator('#form-apply').click();
   await page.locator('#form-dialog').waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.getElementById('pages-status').textContent.startsWith('The form is filled'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent.startsWith('The form is filled'));
   const { fields, pages } = await inspect(await downloaded());
   assert.equal(fields, 0);
   assert.ok(!pages[0].includes('Jean Dupont') && !pages[1].includes('Japon'), 'nothing of the first values is left');
@@ -149,7 +149,7 @@ test('a form can be filled again, and the Properties report still sees the field
   await row('Nom et prénom').locator('input').fill('Marie Curie');
   await page.locator('#form-apply').click();
   await page.locator('#form-dialog').waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.getElementById('pages-status').textContent.startsWith('The form is filled'));
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('pages-status')).textContent.startsWith('The form is filled'));
   assert.ok((await inspect(await downloaded())).pages[0].includes('Marie Curie'));
 
   await page.locator('#properties').click();

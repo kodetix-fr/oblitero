@@ -3,7 +3,7 @@
 // version: nothing about a file. No DOM, no storage.
 
 /** The minor release that the text 'about.news' of the locales talks about (the line of the manifest version). */
-export const NEWS_FOR = '0.2';
+export const NEWS_FOR = '0.3';
 
 export const REVIEW_STEP = 5; // downloads before the first request, and between two
 export const MAX_ASKS = 2;
@@ -27,7 +27,8 @@ export function minorBefore(a, b) {
   return xa < ya || (xa === ya && xb < yb);
 }
 
-const count = (v) => (Number.isInteger(v) && v >= 0 && v <= 1e6 ? v : null);
+/** @param {unknown} v */
+const count = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1e6 ? v : null);
 
 /**
  * What was stored, made safe: anything unknown or out of range falls back to the start. `next: null` is kept: it means "never".
