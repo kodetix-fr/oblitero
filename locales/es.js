@@ -170,6 +170,8 @@ export default {
   'place.scope-selection': 'Las páginas seleccionadas',
   'place.all-the-pages': 'Todas las páginas',
   'place.place-cancel': 'Cancelar',
+  'place.place-again.title': 'Deja este texto donde está y escribe otro en esta página. Colocar los añade todos.',
+  'place.place-again': 'Añadir otro',
   'place.place-go': 'Colocar',
   'compare.compare-title': 'Antes y después de la compresión',
   'compare.before': 'Antes',

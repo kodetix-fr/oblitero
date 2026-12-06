@@ -170,6 +170,8 @@ export default {
   'place.scope-selection': 'Die ausgewählten Seiten',
   'place.all-the-pages': 'Alle Seiten',
   'place.place-cancel': 'Abbrechen',
+  'place.place-again.title': 'Behält diesen Text an seiner Stelle und schreibt einen weiteren auf diese Seite. Platzieren fügt alle hinzu.',
+  'place.place-again': 'Weiteren hinzufügen',
   'place.place-go': 'Platzieren',
   'compare.compare-title': 'Vor und nach der Komprimierung',
   'compare.before': 'Vorher',

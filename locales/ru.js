@@ -170,6 +170,8 @@ export default {
   'place.scope-selection': 'Выбранные страницы',
   'place.all-the-pages': 'Все страницы',
   'place.place-cancel': 'Отмена',
+  'place.place-again.title': 'Оставляет этот текст на месте и позволяет написать ещё один на этой странице. «Поместить» добавит все.',
+  'place.place-again': 'Добавить ещё',
   'place.place-go': 'Поместить',
   'compare.compare-title': 'До и после сжатия',
   'compare.before': 'До',

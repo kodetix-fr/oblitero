@@ -170,6 +170,48 @@ test('a text can be placed and sized with the keyboard alone, and Today writes t
   await page.close();
 });
 
+test('several texts are placed from one dialog, each where it was left, and one undo takes them all back', async () => {
+  await openDocument(2);
+  await page.locator('#add-text').click();
+  await page.locator('#place-dialog').waitFor({ state: 'visible' });
+  await page.locator('#place-text').fill('FIRST');
+  await page.locator('#place-again').click();
+  const kept = page.locator('#place-layer .mark-placed');
+  assert.equal(await kept.innerText(), 'FIRST');
+  assert.equal(await page.locator('#place-text').inputValue(), '');
+  await page.locator('#place-text').fill('SECOND');
+  assert.ok((await page.locator('#place-layer .mark-draft').boundingBox()).y > (await kept.boundingBox()).y, 'the next text starts below the one kept');
+  await page.locator('#place-again').click();
+  await page.locator('#place-text').fill('THIRD');
+  await page.locator('#place-go').click();
+  await page.locator('#place-dialog').waitFor({ state: 'hidden' });
+  await page.locator('#grid .mark-text').nth(2).waitFor();
+  assert.equal(await page.locator('#grid .mark-text').count(), 3);
+  const result = await inspect(await downloaded(() => page.locator('#download-all').click()), TOP_LEFT);
+  for (const word of ['FIRST', 'SECOND', 'THIRD']) assert.match(result[0].text, new RegExp(word));
+  assert.equal(result[1].text, '');
+  await page.locator('#undo').click();
+  await page.waitForFunction(() => document.querySelectorAll('#grid .mark-text').length === 0);
+
+  await page.locator('#add-text').click();
+  await page.locator('#place-dialog').waitFor({ state: 'visible' });
+  await page.locator('#place-text').fill('ONLY');
+  await page.locator('#place-again').click();
+  await page.locator('#place-go').click();
+  await page.locator('#place-dialog').waitFor({ state: 'hidden' });
+  await page.locator('#grid .mark-text').first().waitFor();
+  assert.equal(await page.locator('#grid .mark-text').count(), 1);
+
+  await page.locator('#add-text').click();
+  await page.locator('#place-dialog').waitFor({ state: 'visible' });
+  await page.locator('#place-text').fill('DROPPED');
+  await page.locator('#place-again').click();
+  await page.locator('#place-cancel').click();
+  await page.locator('#place-dialog').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#grid .mark-text').count(), 1);
+  await page.close();
+});
+
 test('a signature and a text stay on what they were put on when the page turns', async () => {
   const source = await PDFDocument.create();
   source.addPage([300, 600]);

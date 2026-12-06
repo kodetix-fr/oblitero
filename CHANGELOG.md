@@ -6,6 +6,11 @@ Notable changes to Oblitero. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Add text** can put several texts on a page from one dialog: Add another keeps the text where it is and starts the
+  next one, Place adds them all, and one Undo takes them back.
+
 ## [0.2.2] - 2026-11-10
 
 ### Fixed

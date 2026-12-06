@@ -859,11 +859,16 @@ export function initPages() {
     if (!target) return;
     const placed = await placeMark({ doc: docOf(target), entry: target, draft, number: pages.indexOf(target) + 1, selectedCount: selected.size });
     if (!placed) return;
-    const reach = placed.scope === 'all' ? new Set(visible(pages).map((page) => page.id)) : placed.scope === 'selection' ? new Set(selected) : new Set([target.id]);
-    const { mark } = placed;
-    const made = mark.kind === 'image' ? imageMark(mark.png, mark.x, mark.y, mark.w, mark.h) : textMark(mark.text.trim(), mark.x, mark.y, mark.size);
-    commit({ pages: addMarks(pages, reach, made) });
-    setStatus(() => t(noticeKey, { pages: pagesOf(reach.size) }));
+    const reached = new Set();
+    let marked = pages;
+    for (const { mark, scope } of placed) {
+      const reach = scope === 'all' ? new Set(visible(pages).map((page) => page.id)) : scope === 'selection' ? new Set(selected) : new Set([target.id]);
+      const made = mark.kind === 'image' ? imageMark(mark.png, mark.x, mark.y, mark.w, mark.h) : textMark(mark.text.trim(), mark.x, mark.y, mark.size);
+      marked = addMarks(marked, reach, made);
+      for (const id of reach) reached.add(id);
+    }
+    commit({ pages: marked });
+    setStatus(() => t(noticeKey, { pages: pagesOf(reached.size) }));
   }
   controls.draw.addEventListener('click', guarded(async () => {
     const target = lastSelected() ?? visible(pages)[0];

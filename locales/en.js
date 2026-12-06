@@ -182,6 +182,8 @@ export default {
   'place.scope-selection': 'The selected pages',
   'place.all-the-pages': 'All the pages',
   'place.place-cancel': 'Cancel',
+  'place.place-again.title': 'Keep this text where it is and write another one on this page. Place adds them all.',
+  'place.place-again': 'Add another',
   'place.place-go': 'Place',
   'compare.compare-title': 'Before and after compression',
   // 'Before' compression, with the file size after it

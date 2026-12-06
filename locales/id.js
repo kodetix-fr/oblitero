@@ -170,6 +170,8 @@ export default {
   'place.scope-selection': 'Halaman yang dipilih',
   'place.all-the-pages': 'Semua halaman',
   'place.place-cancel': 'Batal',
+  'place.place-again.title': 'Biarkan teks ini di tempatnya dan tulis satu lagi di halaman ini. Letakkan menambahkan semuanya.',
+  'place.place-again': 'Tambah lagi',
   'place.place-go': 'Letakkan',
   'compare.compare-title': 'Sebelum dan sesudah kompresi',
   'compare.before': 'Sebelum',

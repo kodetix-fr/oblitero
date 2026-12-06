@@ -10,7 +10,7 @@ import { failureText, t } from './i18n.js';
 const STEP = 0.01;
 
 // Puts a picture or a line of text on a page. `draft` is { kind: 'image', png, aspect } or { kind: 'text', text, size };
-// resolves with { mark, scope } (scope: page, selection or all) or null when the user cancels.
+// resolves with the list of { mark, scope } (scope: page, selection or all) or null when the user cancels; a text can be followed by others.
 /** @param {{ doc: import('./page-output.js').RenderDoc, entry: import('./pages-model.js').Page, draft: Draft, number: number, selectedCount: number }} options */
 export async function placeMark({ doc, entry, draft, number, selectedCount }) {
   const dialog = byId('place-dialog');
@@ -39,6 +39,7 @@ export async function placeMark({ doc, entry, draft, number, selectedCount }) {
   byId('place-text-field').hidden = !isText;
   byId('place-font-hint').hidden = !isText;
   byId('place-date').hidden = !isText;
+  byId('place-again').hidden = !isText;
   byId('place-size-field').hidden = !isText;
   error.textContent = '';
 
@@ -148,7 +149,27 @@ export async function placeMark({ doc, entry, draft, number, selectedCount }) {
     }, { signal });
   }
 
-  return /** @type {Promise<{ mark: PlacedMark, scope: string } | null>} */ (askDialog(dialog, 'place-cancel', (finish, closed) => {
+  /** @type {{ mark: PlacedMark, scope: string }[]} */
+  const placed = [];
+  const take = async () => {
+    if (isText) {
+      if (!mark.text.trim()) {
+        error.textContent = t('place.error-text');
+        return null;
+      }
+      try {
+        await checkText(mark.text);
+      } catch (problem) {
+        error.textContent = failureText(problem);
+        return null;
+      }
+    }
+    error.textContent = '';
+    const scope = query('input[name="place-scope"]:checked').value;
+    return { mark: /** @type {PlacedMark} */ ({ ...mark, h: isText ? undefined : heightOf() }), scope };
+  };
+
+  return /** @type {Promise<{ mark: PlacedMark, scope: string }[] | null>} */ (askDialog(dialog, 'place-cancel', (finish, closed) => {
     closed.addEventListener('abort', () => {
       session.abort();
       if (url) URL.revokeObjectURL(url);
@@ -156,20 +177,29 @@ export async function placeMark({ doc, entry, draft, number, selectedCount }) {
     byId('place-go').addEventListener(
       'click',
       async () => {
-        if (isText) {
-          if (!mark.text.trim()) {
-            error.textContent = t('place.error-text');
-            return;
-          }
-          try {
-            await checkText(mark.text);
-          } catch (problem) {
-            error.textContent = failureText(problem);
-            return;
-          }
+        if (placed.length && !mark.text.trim()) {
+          finish(placed);
+          return;
         }
-        const scope = query('input[name="place-scope"]:checked').value;
-        finish({ mark: { ...mark, h: isText ? undefined : heightOf() }, scope });
+        const current = await take();
+        if (current) finish([...placed, current]);
+      },
+      { signal: closed },
+    );
+    byId('place-again').addEventListener(
+      'click',
+      async () => {
+        const current = await take();
+        if (!current) return;
+        placed.push(current);
+        const kept = Object.assign(document.createElement('div'), { className: 'mark-placed', textContent: mark.text });
+        kept.style.cssText = element.style.cssText;
+        element.before(kept);
+        mark.y += heightOf() * 1.2;
+        mark.text = '';
+        byId('place-text').value = '';
+        layout();
+        byId('place-text').focus();
       },
       { signal: closed },
     );

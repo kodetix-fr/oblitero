@@ -170,6 +170,8 @@ export default {
   'place.scope-selection': '選択したページ',
   'place.all-the-pages': 'すべてのページ',
   'place.place-cancel': 'キャンセル',
+  'place.place-again.title': 'このテキストをそのままにして、このページに別のテキストを書きます。「配置」ですべてが追加されます。',
+  'place.place-again': 'もう一つ追加',
   'place.place-go': '配置',
   'compare.compare-title': '圧縮前と圧縮後',
   'compare.before': '圧縮前',

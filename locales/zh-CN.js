@@ -170,6 +170,8 @@ export default {
   'place.scope-selection': '所选页面',
   'place.all-the-pages': '全部页面',
   'place.place-cancel': '取消',
+  'place.place-again.title': '保留此文字的位置，并在这一页再写一段。点“放置”会全部添加。',
+  'place.place-again': '再添加一个',
   'place.place-go': '放置',
   'compare.compare-title': '压缩前后对比',
   'compare.before': '压缩前',
