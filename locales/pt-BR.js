@@ -518,7 +518,7 @@ export default {
   'about.title': "Sobre o Oblitero",
   'about.version': "Versão {v}",
   'about.news-title': "Novidades desta versão",
-  'about.news': "Desenhar em uma página, abrir e proteger PDFs com senha, reparar um arquivo danificado, recortar, números Bates e carimbos, um papel timbrado, um PDF por arquivo, e inverter ou intercalar as páginas.",
+  'about.news': "Colocar vários textos em uma página a partir de um só diálogo, e recarregar traz seu trabalho de volta: os arquivos, as alterações e o que Desfazer guarda.",
   'about.new': "Novo",
   'about.note': "O Oblitero é gratuito, de código aberto (MIT) e continuará sendo; nada sai do seu computador. Uma avaliação ajuda outras pessoas a encontrá-lo e a continuar fazendo ferramentas do mesmo tipo. Se ele for útil para você, também pode apoiá-lo. Os links abrem em uma nova aba.",
   'about.review': "Deixar uma avaliação",

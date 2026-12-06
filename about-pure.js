@@ -3,7 +3,7 @@
 // version: nothing about a file. No DOM, no storage.
 
 /** The minor release that the text 'about.news' of the locales talks about (the line of the manifest version). */
-export const NEWS_FOR = '0.2';
+export const NEWS_FOR = '0.3';
 
 export const REVIEW_STEP = 5; // downloads before the first request, and between two
 export const MAX_ASKS = 2;

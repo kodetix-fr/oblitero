@@ -513,7 +513,7 @@ export default {
   'about.title': "Über Oblitero",
   'about.version': "Version {v}",
   'about.news-title': "Neu in dieser Version",
-  'about.news': "Auf einer Seite zeichnen, PDFs mit Passwort öffnen und schützen, eine beschädigte Datei reparieren, zuschneiden, Bates-Nummern und Stempel, ein Briefpapier, ein PDF pro Datei, und die Seiten umkehren oder verschränken.",
+  'about.news': "Mehrere Texte in einem Dialog auf eine Seite setzen, und ein Neuladen bringt deine Arbeit zurück: die Dateien, die Änderungen und was Rückgängig behält.",
   'about.new': "Neu",
   'about.note': "Oblitero ist kostenlos, Open Source (MIT) und bleibt es; nichts verlässt deinen Computer. Eine Bewertung hilft anderen, es zu finden, und hilft dabei, weitere Werkzeuge dieser Art zu entwickeln. Wenn es dir nützt, kannst du es außerdem unterstützen. Die Links öffnen sich in einem neuen Tab.",
   'about.review': "Bewertung abgeben",

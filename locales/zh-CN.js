@@ -513,7 +513,7 @@ export default {
   'about.title': "关于 Oblitero",
   'about.version': "版本 {v}",
   'about.news-title': "此版本的新功能",
-  'about.news': "在页面上绘制，用密码打开和保护 PDF，修复损坏的文件，裁剪，贝茨编号和印章，信笺，每个文件一个 PDF，以及反转或交错页面。",
+  'about.news': "在一个对话框中向页面放置多段文字，重新加载后会恢复你的工作：文件、更改和可撤销的操作。",
   'about.new': "新",
   'about.note': "Oblitero 免费、开源（MIT），并将一直如此；任何内容都不会离开你的电脑。评价可以帮助更多人找到它，也有助于继续制作同类工具。如果它对你有帮助，也可以支持它。链接会在新标签页中打开。",
   'about.review': "写评价",

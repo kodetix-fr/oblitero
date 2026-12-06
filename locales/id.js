@@ -513,7 +513,7 @@ export default {
   'about.title': "Tentang Oblitero",
   'about.version': "Versi {v}",
   'about.news-title': "Yang baru di versi ini",
-  'about.news': "Menggambar di halaman, membuka dan melindungi PDF dengan kata sandi, memperbaiki file yang rusak, memangkas, nomor Bates dan cap, kop surat, satu PDF per file, serta membalik atau menyelang-nyeling halaman.",
+  'about.news': "Menaruh beberapa teks di halaman dari satu dialog, dan memuat ulang mengembalikan pekerjaanmu: file, perubahan, dan yang disimpan Urungkan.",
   'about.new': "Baru",
   'about.note': "Oblitero gratis, sumber terbuka (MIT), dan akan tetap begitu; tidak ada yang keluar dari komputer Anda. Ulasan membantu orang lain menemukannya dan membantu terus membuat alat sejenis. Jika berguna bagi Anda, Anda juga dapat mendukungnya. Tautan dibuka di tab baru.",
   'about.review': "Beri ulasan",

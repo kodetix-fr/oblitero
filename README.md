@@ -34,7 +34,9 @@ certified digital signature) is out of scope.
   The **Pages** view shows every page of every file, in the order of the result,
   and the name of each file on its first page. Add files puts new pages after the
   selection, and a file dropped on the grid lands next to the nearest page. Clear
-  empties the screen, and Undo brings it back.
+  empties the screen, and Undo brings it back. A reload brings the work of the
+  tab back (the files, the changes, Undo and Redo): it is kept on the computer
+  until Clear, or until the tab is closed.
 - **Pages**: click selects, Shift+click selects a range, a rectangle dragged on
   the background selects what it touches, and a field takes a list such as
   `1-3, 7, 10-` (Odd and Even are one click). Rotate, hide, drag to reorder (with

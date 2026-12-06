@@ -513,7 +513,7 @@ export default {
   'about.title': "À propos d'Oblitero",
   'about.version': "Version {v}",
   'about.news-title': "Nouveautés de cette version",
-  'about.news': "Dessiner sur une page, ouvrir et protéger des PDF par mot de passe, réparer un fichier abîmé, rogner, la numérotation Bates et les tampons, un papier à en-tête, un PDF par fichier, et inverser ou entrelacer les pages.",
+  'about.news': "Poser plusieurs textes sur une page depuis un seul dialogue, et un rechargement ramène ton travail : les fichiers, les modifications et ce que retient Annuler.",
   'about.new': "Nouveau",
   'about.note': "Oblitero est gratuit, open source (MIT) et le restera ; rien ne quitte ton ordinateur. Un avis aide d'autres personnes à le trouver et à continuer à faire des outils du même genre. S'il te sert, tu peux aussi le soutenir. Les liens s'ouvrent dans un nouvel onglet.",
   'about.review': "Donner un avis",

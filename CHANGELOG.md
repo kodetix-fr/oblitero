@@ -6,6 +6,8 @@ Notable changes to Oblitero. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
 ### Added
 
 - **Add text** can put several texts on a page from one dialog: Add another keeps the text where it is and starts the
@@ -103,7 +105,8 @@ First release. One screen, in nine languages, with no account, no permission and
 - **Photos to PDF** and **pages to images**, **extract text** in reading order, **hide blank pages**.
 - **Compression** in three levels and a report of the **properties** a file carries.
 
-[Unreleased]: https://github.com/kodetix-fr/oblitero/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/kodetix-fr/oblitero/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/kodetix-fr/oblitero/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/kodetix-fr/oblitero/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/kodetix-fr/oblitero/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/kodetix-fr/oblitero/compare/v0.1.0...v0.2.0
