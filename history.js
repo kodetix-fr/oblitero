@@ -23,6 +23,13 @@ export function createHistory(limit = 100) {
     get states() {
       return [...past, ...future];
     },
+    get snapshot() {
+      return { past: [...past], future: [...future] };
+    },
+    restore(/** @type {{ past: T[], future: T[] }} */ saved) {
+      past.splice(0, Infinity, ...saved.past);
+      future.splice(0, Infinity, ...saved.future);
+    },
     clear() {
       past.length = 0;
       future.length = 0;

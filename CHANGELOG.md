@@ -10,6 +10,9 @@ Notable changes to Oblitero. The format follows
 
 - **Add text** can put several texts on a page from one dialog: Add another keeps the text where it is and starts the
   next one, Place adds them all, and one Undo takes them back.
+- A reload brings back the work of the tab: the files, the changes, and what Undo and Redo hold. It is kept on the
+  computer, in the storage of the extension; Clear deletes it, and so does closing the tab (at the next opening of
+  Oblitero). The tab asks before leaving only when that copy could not be written.
 
 ## [0.2.2] - 2026-11-10
 

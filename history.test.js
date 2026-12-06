@@ -41,3 +41,15 @@ test('states lists what undo and redo can still bring back', () => {
   history.undo('c');
   assert.deepEqual(history.states, ['a', 'c']);
 });
+
+test('a snapshot restored into another history undoes and redoes the same states', () => {
+  const history = createHistory();
+  history.push('a');
+  history.push('b');
+  history.undo('c');
+  const copy = createHistory();
+  copy.restore(history.snapshot);
+  assert.equal(copy.redo('b'), 'c');
+  assert.equal(copy.undo('c'), 'b');
+  assert.equal(copy.undo('b'), 'a');
+});

@@ -4,7 +4,7 @@ import { askClosed, askShown, cleanNotice, downloaded, hasNews, installed, newsS
 const KEY = 'about';
 const version = () => chrome.runtime.getManifest().version;
 
-function open() {
+export function open() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('oblitero', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('kv');

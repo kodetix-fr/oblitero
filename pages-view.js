@@ -13,6 +13,7 @@ import { buildZip } from './zip.js';
 import { closeRender, entryImage, entrySize, inkOf, openRender, outlineStarts, pageRuns, pageSize, paintEntry, renderPage, textOf } from './render.js';
 import { addMarks, addRedactions, blankPage, chapterPages, clearMarks, createPages, cutBefore, cutEvery, canAdjust, cutToFit, duplicate, flipVertical, insertEntries, interleavePages, parseRange, exportParts, keepCuts, movePages, moveRuns, partsOf, place, rangeIds, removePages, reversePages, rotatePages, runKey, runsOf, setAngle, setCrop, setRedactions, setShapes, showAll, stepRun, toggleCuts, toggleFlip, toggleHidden, visible } from './pages-model.js';
 import { createHistory } from './history.js';
+import { claimSession, dropClosedSessions, dropSession, markEmptied, readSession, wasEmptied, writeSession } from './session.js';
 import { failureText, pagesOf, plural, t } from './i18n.js';
 import { clamp } from './math.js';
 import { openRedactor } from './redact-view.js';
@@ -165,6 +166,14 @@ export function initPages() {
   let anchor = null;
   /** @type {number | null} */
   let focusId = null;
+  let unsaved = false;
+  /** @type {string | null} */
+  let session = null;
+  // The bytes of each file as the session holds them: a file is written again only when its bytes change.
+  /** @type {Map<number, Uint8Array>} */
+  const stored = new Map();
+  let writes = Promise.resolve();
+  let lastWrite = 0;
   const history = /** @type {ReturnType<typeof createHistory<DocumentState>>} */ (createHistory());
   /** @type {{ source: number | null, group: Set<number> }} */
   const drag = { source: null, group: new Set() };
@@ -383,6 +392,7 @@ export function initPages() {
     cuts = keepCuts(pages, state.cuts);
     stamps = state.stamps;
     properties = state.properties;
+    unsaved = pages.length > 0;
     selected = new Set([...selected].filter((id) => pages.some((page) => page.id === id)));
     render(before);
   }
@@ -399,6 +409,72 @@ export function initPages() {
       closeRender(document.doc);
       Object.assign(document, { doc: null, bytes: null, original: null, photo: null, outline: null });
     });
+    persist();
+  }
+
+  // What a reload needs: the files that can still be reached, the state and what Undo and Redo hold. An empty screen keeps nothing.
+  function persist() {
+    if (!session) return;
+    const id = session;
+    const turn = ++lastWrite;
+    /** @type {Promise<unknown>} */
+    let write;
+    markEmptied(pages.length === 0);
+    if (pages.length === 0) {
+      stored.clear();
+      write = writes.then(() => dropSession(id));
+    } else {
+      /** @type {Map<number, object | null>} */
+      const changed = new Map();
+      documents.forEach(({ name, bytes, count, fields, values, photo, original, repaired }, index) => {
+        if (bytes === (stored.get(index) ?? null)) return;
+        changed.set(index, bytes ? { name, bytes, count, fields, values, photo, original, repaired } : null);
+        if (bytes) stored.set(index, bytes);
+        else stored.delete(index);
+      });
+      const state = { ...current(), ...history.snapshot, nextId, applied, files: documents.length };
+      write = writes.then(() => writeSession(id, state, changed));
+    }
+    writes = write.then(
+      () => {
+        if (turn === lastWrite) unsaved = false;
+      },
+      () => {
+        session = null;
+      },
+    );
+  }
+
+  // Files added while the session was being read win over it.
+  async function restore() {
+    const id = claimSession(() => {
+      session = null;
+    });
+    const saved = wasEmptied() ? null : await readSession(id);
+    if (saved && documents.length === 0) {
+      await run('status.drawing', async () => {
+        try {
+          const files = await Promise.all([...saved.files].map(async ([index, file]) => /** @type {const} */ ([index, { ...file, doc: await openRender(file.bytes), outline: null }])));
+          for (let index = 0; index < saved.state.files; index++) documents[index] = { name: '', bytes: null, doc: null, count: 0, fields: [], values: {}, photo: null, original: null, outline: null, repaired: null };
+          for (const [index, file] of files) {
+            documents[index] = file;
+            stored.set(index, file.bytes);
+          }
+          nextId = saved.state.nextId;
+          applied = saved.state.applied;
+          sizeSelect.value = applied.size;
+          marginSelect.value = applied.margin;
+          history.restore(saved.state);
+          apply(saved.state);
+          unsaved = false;
+        } catch {
+          await dropSession(id);
+        }
+      });
+    }
+    session = id;
+    if (stored.size === 0) persist();
+    await dropClosedSessions(id);
   }
 
   /** @param {Partial<DocumentState>} next */
@@ -415,11 +491,13 @@ export function initPages() {
   function undo() {
     const state = history.undo(current());
     if (state) apply(state);
+    persist();
   }
 
   function redo() {
     const state = history.redo(current());
     if (state) apply(state);
+    persist();
   }
 
   /** @param {number} id @param {boolean} extend */
@@ -896,6 +974,7 @@ export function initPages() {
       if (changedAny) {
         thumbnails.reset();
         render();
+        persist();
       }
       return () => t('status.form-updated');
     });
@@ -1037,6 +1116,7 @@ export function initPages() {
   controls.downloadAll.addEventListener('click', () =>
     run('status.preparing', async () => {
       save(await asPdf(visible(pages)), `${stem()}-edited.pdf`);
+      unsaved = false;
       return savedText();
     }),
   );
@@ -1058,6 +1138,7 @@ export function initPages() {
         offset += part.length;
       }
       save(await buildZip(files), `${stem()}-split.zip`);
+      unsaved = false;
       return savedText();
     }),
   );
@@ -1074,6 +1155,7 @@ export function initPages() {
       });
       const report = new Blob([`${result.report.join('\n')}\n`], { type: 'text/plain' });
       save(await buildZip([...result.files, { name: t('batch.report-name'), blob: report }]), `${stem()}-each.zip`);
+      unsaved = false;
       return result.failed ? () => t('status.batch-failed', { n: result.failed, total: groups.length }) : savedText();
     }),
   );
@@ -1148,6 +1230,12 @@ export function initPages() {
   }
 
   refresh();
+  // Asks only for what a reload would not bring back: work the session could not hold, or has not written yet.
+  addEventListener('beforeunload', (event) => {
+    if (unsaved) event.preventDefault();
+  });
+  restore().catch(() => {});
+
   const retranslate = () => {
     render();
     showStatus();
